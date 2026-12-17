@@ -365,7 +365,8 @@
       var x = new XMLHttpRequest();
       x.open("POST", CFG.supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/" + CFG.bucket + "/" + job.key);
       x.setRequestHeader("apikey", CFG.supabaseAnonKey);
-      x.setRequestHeader("Authorization", "Bearer " + CFG.supabaseAnonKey);
+      // מפתח ישן (anon, מתחיל ב-eyJ) נשלח גם כ-Bearer. מפתח חדש (sb_publishable_) רק ב-apikey.
+      if (/^eyJ/.test(CFG.supabaseAnonKey)) x.setRequestHeader("Authorization", "Bearer " + CFG.supabaseAnonKey);
       x.setRequestHeader("Content-Type", job.type);
       x.setRequestHeader("x-upsert", "false");
       x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };

@@ -5,7 +5,7 @@ window.ARCHIVE_CONFIG = {
   heroAlt: "הגבעה כמעט ריקה, עם מבנה אחד ודרך עפר",
 
   // המחסן. כל עוד ריק, הדף עובד בתור הדגמה ושום דבר לא נשלח.
-  // Supabase: Project Settings → API → Project URL ו-anon public key.
+  // Supabase: Project URL, ומפתח ציבורי (Publishable key, מתחיל ב-sb_publishable_). מפתח ציבורי נועד להיות גלוי באתר.
   supabaseUrl: "",
   supabaseAnonKey: "",
   bucket: "archive",
