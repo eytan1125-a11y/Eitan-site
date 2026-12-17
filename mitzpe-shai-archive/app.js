@@ -335,7 +335,7 @@
       while (idx < jobs.length && sendState.uploaded[jobs[idx].key]) idx++;
       if (idx >= jobs.length) {
         if (DEMO || sendState.registered) return finished(list.length);
-        // רושמים כל קובץ ברשימת הארכיון (ממתין לאישור), כדי שאיתן יוכל לאשר אותו לצפייה
+        // רושמים כל קובץ ברשימת הארכיון, וכך הוא מופיע מיד בדף הצפייה
         return registerWithRetry(list, 3).then(function () { sendState.registered = true; finished(list.length); })
           .catch(function () { window.onbeforeunload = null; $("send-fail").hidden = false; });
       }

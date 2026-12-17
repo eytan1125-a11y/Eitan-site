@@ -15,14 +15,13 @@
 **באוויר (Vercel, צוות eytan5, פרויקט `mitzpe-shai-archive`):**
 - העלאה: https://mitzpe-shai-archive.vercel.app
 - צפייה: https://mitzpe-shai-archive.vercel.app/archive/
-- הפריסה היא מהענף `claude/great-maxwell-x6e3ht` עם `rootDirectory: mitzpe-shai-archive`. בכל `create_deployment` צריך לשלוח את `projectSettings.rootDirectory`, אחרת Vercel לוקח את שורש המאגר ומגיש את אתר הצילום.
-- עדיין במצב הדגמה: אין מחסן, שום דבר לא נשמר.
+- הפריסה היא מהענף `claude/project-thread-ii3nn7` עם `rootDirectory: mitzpe-shai-archive`. בכל `create_deployment` צריך לשלוח את `projectSettings.rootDirectory`, אחרת Vercel לוקח את שורש המאגר ומגיש את אתר הצילום. ב-Vercel פועל cleanUrls: דף `x.html` נפתח בכתובת `/x`.
 
-**השלב הבא: לחבר את Supabase (עם המחבר של Supabase ב-Claude):**
-1. ליצור פרויקט `mitzpe-shai-archive` באזור Frankfurt (בחינם).
-2. להריץ את `supabase-setup.sql`: דלי פרטי `archive`, הוספה רק ל-`inbox/`, תקרה של 200MB שאיתן ביקש.
-3. לשים ב-`config.js` את Project URL ואת ה-Publishable key (`sb_publishable_...`).
-4. לפרוס ל-Vercel, ולשלוח תמונת בדיקה אחת (עם תאריך EXIF) כדי לוודא שהיא מגיעה ל-`inbox/`.
-5. **צפייה:** ההצעה היא שהארכיון יציג רק פריטים שאיתן אישר (לשאול אותו, עוד לא הוחלט). צריך דרך פשוטה לאשר (למשל להעביר ל-`approved/` ולבנות `approved/index.json`, ש-`viewIndexUrl` ב-`config.js` יצביע אליו). דף הצפייה פתוח לכל מי שיש לו את הקישור, בלי סיסמה (החלטה של איתן).
+**מחובר ל-Supabase** (ארגון "Eytan shalem", פרויקט `mitzpe-shai-archive`, מזהה `wzfputbppvmymtsaufkk`, פרנקפורט, חינם):
+- דלי פרטי `archive`. מבחוץ אפשר רק להוסיף ל-`inbox/`, עד תקרה של 200MB.
+- כל קובץ שעולה נרשם גם בטבלה `archive_items` ומופיע בארכיון **מיד** (איתן החליט: בלי אישור מראש).
+- דף הצפייה קורא את `archive_items` (רק `status = 'approved'`) ומבקש קישורים זמניים (6 שעות) לקבצים. מבחוץ אי אפשר לראות את `info.json` או קבצים שלא ברשימה.
+- להסתיר פריט: `update public.archive_items set status = 'hidden' where path = '...';`
+- הפריט הראשון (תמונת הרחפן מ-25.5.2025) עלה דרך הדף עצמו כבדיקה. זו הגרסה המוקטנת, לא DJI_0073.JPG המקורי.
 
-**סגור:** שומרים את המקור בלי כיווץ; זיהוי כפילויות; צפייה בלי סיסמה; תקרה 200MB. **עוד פתוח:** האם כל העלאה מחכה לאישור; מה עושים עם כפילות שאינה זהה לגמרי. לדבר עם איתן בעברית פשוטה, שאלה אחת בכל פעם.
+**סגור:** שומרים את המקור בלי כיווץ; צפייה בלי סיסמה; תקרה 200MB; העלאות מופיעות מיד. **עוד לא נבנה:** זיהוי כפילויות (הוחלט שכן). **עוד פתוח:** כפילות שאינה זהה לגמרי; כפתור בקשת הסרה; גיבוי נוסף. לדבר עם איתן בעברית פשוטה, שאלה אחת בכל פעם.
