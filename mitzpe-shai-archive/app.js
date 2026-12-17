@@ -333,7 +333,12 @@
     }
     function next() {
       while (idx < jobs.length && sendState.uploaded[jobs[idx].key]) idx++;
-      if (idx >= jobs.length) return finished(list.length);
+      if (idx >= jobs.length) {
+        if (DEMO || sendState.registered) return finished(list.length);
+        // רושמים כל קובץ ברשימת הארכיון (ממתין לאישור), כדי שאיתן יוכל לאשר אותו לצפייה
+        return registerWithRetry(list, 3).then(function () { sendState.registered = true; finished(list.length); })
+          .catch(function () { window.onbeforeunload = null; $("send-fail").hidden = false; });
+      }
       var j = jobs[idx];
       putWithRetry(j, 3, function (loaded) { progress(loaded); }).then(function () {
         sendState.uploaded[j.key] = true; doneBytes += j.body.size; progress(0); next();
@@ -344,6 +349,32 @@
     }
     progress(0);
     next();
+  }
+
+  function registerWithRetry(list, tries) {
+    return register(list).catch(function (err) {
+      if (tries <= 1) throw err;
+      return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return registerWithRetry(list, tries - 1); });
+    });
+  }
+
+  function register(list) {
+    var name = $("who").value.trim(), note = $("note").value.trim();
+    var rows = list.map(function (it, i) {
+      var precise = !!it.date, y = parseInt(it.year, 10), m = parseInt(it.month, 10);
+      return {
+        path: fileKey(it, i), folder: sendState.folder, type: it.isVideo ? "video" : "image",
+        date: precise ? String(it.date).slice(0, 10) : null, date_exact: precise,
+        year: precise || isNaN(y) ? null : y, month: precise || isNaN(m) ? null : m,
+        name: name || null, note: note || null, voice: voice ? sendState.folder + "/voice" + voiceExt() : null
+      };
+    });
+    if (!rows.length) return Promise.resolve();
+    var headers = { "apikey": CFG.supabaseAnonKey, "Content-Type": "application/json", "Prefer": "return=minimal,resolution=ignore-duplicates" };
+    if (/^eyJ/.test(CFG.supabaseAnonKey)) headers.Authorization = "Bearer " + CFG.supabaseAnonKey;
+    return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/archive_items?on_conflict=path", {
+      method: "POST", headers: headers, body: JSON.stringify(rows)
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); });
   }
 
   function putWithRetry(job, tries, onProgress) {

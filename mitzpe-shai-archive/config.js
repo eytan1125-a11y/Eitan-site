@@ -6,8 +6,8 @@ window.ARCHIVE_CONFIG = {
 
   // המחסן. כל עוד ריק, הדף עובד בתור הדגמה ושום דבר לא נשלח.
   // Supabase: Project URL, ומפתח ציבורי (Publishable key, מתחיל ב-sb_publishable_). מפתח ציבורי נועד להיות גלוי באתר.
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://wzfputbppvmymtsaufkk.supabase.co",
+  supabaseAnonKey: "sb_publishable_Paj1aphSeRXl9szKDjROaw_npY1yHth",
   bucket: "archive",
 
   // בתוכנית החינמית של Supabase קובץ אחד יכול להיות עד 50MB.

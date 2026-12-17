@@ -9,16 +9,42 @@
   document.querySelectorAll("[data-site-name]").forEach(function (el) { el.textContent = CFG.siteName; });
   document.querySelectorAll("[data-hero]").forEach(function (el) { el.src = "../" + CFG.heroImage; el.alt = CFG.heroAlt || ""; });
 
-  // כשהמחסן יחובר: רשימת הפריטים המאושרים בלבד. בינתיים: קובץ ההדגמה.
-  var source = CFG.viewIndexUrl || "demo.json";
-  if (!CFG.viewIndexUrl) $("demo-banner").hidden = false;
+  // כשהמחסן מחובר: רק פריטים שאיתן אישר, עם קישורים זמניים לקבצים. אחרת: קובץ ההדגמה.
+  var LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  if (!LIVE) $("demo-banner").hidden = false;
 
-  fetch(source, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (data) {
-    list = (data.items || []).slice().sort(function (a, b) { return key(a) < key(b) ? -1 : 1; });
-    render();
-  }).catch(function () {
-    $("timeline").innerHTML = '<div class="empty">לא הצלחנו לטעון את הארכיון. נסו שוב עוד מעט.</div>';
-  });
+  (LIVE ? loadLive() : fetch("demo.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) { return d.items || []; }))
+    .then(function (items) {
+      list = items.slice().sort(function (a, b) { return key(a) < key(b) ? -1 : 1; });
+      render();
+    }).catch(function () {
+      $("timeline").innerHTML = '<div class="empty">לא הצלחנו לטעון את הארכיון. נסו שוב עוד מעט.</div>';
+    });
+
+  function loadLive() {
+    var base = CFG.supabaseUrl.replace(/\/$/, "");
+    var headers = { "apikey": CFG.supabaseAnonKey };
+    if (/^eyJ/.test(CFG.supabaseAnonKey)) headers.Authorization = "Bearer " + CFG.supabaseAnonKey;
+    return fetch(base + "/rest/v1/archive_items?select=path,type,date,date_exact,year,month,name,note,voice&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (rows) {
+        var paths = [];
+        rows.forEach(function (it) { paths.push(it.path); if (it.voice) paths.push(it.voice); });
+        if (!paths.length) return [];
+        return fetch(base + "/storage/v1/object/sign/" + CFG.bucket, {
+          method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
+          body: JSON.stringify({ expiresIn: 60 * 60 * 6, paths: paths })
+        }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (signed) {
+          var url = {};
+          signed.forEach(function (s) { if (s.signedURL) url[s.path] = base + "/storage/v1" + s.signedURL; });
+          return rows.filter(function (it) { return url[it.path]; }).map(function (it) {
+            it.src = url[it.path];
+            it.voice = it.voice ? url[it.voice] || null : null;
+            return it;
+          });
+        });
+      });
+  }
 
   // ממיינים מהישן לחדש. תאריך משוער בלי חודש נכנס בתחילת השנה.
   function key(it) { return (it.date || (it.year ? it.year + "-" + String(it.month || 0).padStart(2, "0") : "9999")); }
