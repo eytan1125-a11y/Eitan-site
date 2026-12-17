@@ -11,5 +11,8 @@ window.ARCHIVE_CONFIG = {
   bucket: "archive",
 
   // בתוכנית החינמית של Supabase קובץ אחד יכול להיות עד 50MB.
-  maxFileMB: 50
+  maxFileMB: 50,
+
+  // תמונות מוקטנות לפני השליחה לעד 1.5MB (החלטה של איתן). סרטונים נשלחים כמו שהם.
+  maxImageMB: 1.5
 };

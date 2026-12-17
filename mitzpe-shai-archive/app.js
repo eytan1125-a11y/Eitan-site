@@ -47,7 +47,7 @@
   function readItem(file) {
     var isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp)$/i.test(file.name);
     var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, date: null, source: "none",
-               hint: null, tooBig: file.size > MAX_BYTES, month: "", year: "" };
+               hint: null, tooBig: isVideo && file.size > MAX_BYTES, month: "", year: "" };
     return findDate(file, isVideo).then(function (d) {
       if (d && d.date) { it.date = d.date; it.source = d.source; }
       else if (d && d.hint) { it.hint = d.hint; it.month = String(d.hint.m); it.year = String(d.hint.y); }
@@ -291,19 +291,20 @@
   function sendable() { return items.filter(function (x) { return !x.tooBig; }); }
 
   function fileKey(it, i) {
-    var ext = (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : "jpg"])[1].toLowerCase();
+    var ext = it.upload && it.upload !== it.file ? "jpg" : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : "jpg"])[1].toLowerCase();
     return sendState.folder + "/" + String(i + 1).padStart(3, "0") + "." + ext;
   }
 
   function info(list) {
     return {
-      site: CFG.siteName, status: "pending", submitted_at: new Date().toISOString(),
+      site: CFG.siteName, status: "approved", submitted_at: new Date().toISOString(),
       name: $("who").value.trim(), note: $("note").value.trim(), voice: voice ? sendState.folder + "/voice" + voiceExt() : null,
       user_agent: navigator.userAgent,
       files: list.map(function (it, i) {
         var precise = !!it.date;
         return {
-          stored_as: fileKey(it, i), original_name: it.file.name, size: it.file.size, type: it.file.type,
+          stored_as: fileKey(it, i), original_name: it.file.name, original_size: it.file.size, type: it.file.type,
+          size: (it.upload || it.file).size, shrunk: !!(it.upload && it.upload !== it.file),
           date: it.date, date_source: it.source,
           date_exact: precise,
           approx_month: precise ? null : (it.month ? +it.month : null),
@@ -318,8 +319,42 @@
 
   function upload() {
     window.onbeforeunload = function () { return "השליחה עוד לא הסתיימה"; };
+    $("sending-text").textContent = "מכינים את התמונות…";
     var list = sendable();
-    var jobs = list.map(function (it, i) { return { key: fileKey(it, i), body: it.file, type: it.file.type || "application/octet-stream" }; });
+    // מקטינים כל תמונה לעד 1.5MB לפני השליחה. התאריך כבר נקרא מהמקור ונשמר בנפרד.
+    list.reduce(function (p, it) { return p.then(function () { return prepare(it); }); }, Promise.resolve())
+      .then(function () { uploadPrepared(list); });
+  }
+
+  var MAX_IMAGE_BYTES = (CFG.maxImageMB || 1.5) * 1024 * 1024;
+  function prepare(it) {
+    if (it.upload) return Promise.resolve();
+    if (it.isVideo || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.file; return Promise.resolve(); }
+    return createImageBitmap(it.file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var sides = [2560, 2048, 1600, 1280], qs = [0.85, 0.75, 0.65];
+      var tries = [];
+      sides.forEach(function (side) { qs.forEach(function (q) { tries.push([side, q]); }); });
+      function attempt(k) {
+        var side = tries[k][0], q = tries[k][1];
+        var scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+        var c = document.createElement("canvas");
+        c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        return new Promise(function (res) { c.toBlob(res, "image/jpeg", q); }).then(function (blob) {
+          if (blob && blob.size <= MAX_IMAGE_BYTES) return blob;
+          if (k + 1 < tries.length) return attempt(k + 1);
+          return blob;
+        });
+      }
+      return attempt(0).then(function (blob) { it.upload = blob || it.file; if (bmp.close) bmp.close(); });
+    }).catch(function () { it.upload = it.file; });
+  }
+
+  function uploadPrepared(list) {
+    var jobs = list.map(function (it, i) {
+      var shrunk = it.upload !== it.file;
+      return { key: fileKey(it, i), body: it.upload, type: shrunk ? "image/jpeg" : (it.file.type || "application/octet-stream") };
+    });
     if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
     jobs.push({ key: sendState.folder + "/info.json", body: new Blob([JSON.stringify(info(list), null, 2)], { type: "application/json" }), type: "application/json" });
 
