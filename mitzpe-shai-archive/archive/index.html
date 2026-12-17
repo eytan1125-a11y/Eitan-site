@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארכיון מצפה שי</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="ארכיון מצפה שי">
+<meta property="og:description" content="התמונות והסיפורים של הגבעה, לפי תאריכים">
+<meta property="og:image" content="https://mitzpe-shai-archive.vercel.app/hill.jpg">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="viewer.css">
+<script src="../config.js"></script>
+<script src="viewer.js" defer></script>
+</head>
+<body>
+<main class="phone">
+  <header class="top">
+    <img class="hero" data-hero alt="">
+    <div class="top-text">
+      <h1 data-site-name></h1>
+      <div id="summary" class="summary"></div>
+    </div>
+  </header>
+  <div class="demo-banner" id="demo-banner" hidden>הדגמה: כרגע יש בארכיון רק את הפריט הראשון</div>
+  <div id="timeline" class="timeline"></div>
+  <a class="add" href="../">+ להוסיף תמונות לארכיון</a>
+</main>
+
+<div id="viewer" class="viewer" hidden>
+  <button type="button" id="close" class="close" aria-label="סגירה">✕</button>
+  <div id="media" class="media"></div>
+  <div class="info">
+    <div id="v-date" class="v-date"></div>
+    <div id="v-note" class="v-note"></div>
+    <div id="v-name" class="v-name"></div>
+    <audio id="v-voice" controls hidden></audio>
+  </div>
+  <div class="nav">
+    <button type="button" id="prev">הקודמת ›</button>
+    <button type="button" id="next">‹ הבאה</button>
+  </div>
+</div>
+</body>
+</html>
