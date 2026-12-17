@@ -1,0 +1,386 @@
+(function () {
+  "use strict";
+  var CFG = window.ARCHIVE_CONFIG || {};
+  var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  var MAX_BYTES = (CFG.maxFileMB || 50) * 1024 * 1024;
+  var MONTHS = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+  var THIS_YEAR = new Date().getFullYear();
+  var MAX_ROWS = 4; // מעל זה: שאלת תאריך אחת לכולן, עם אפשרות לפצל
+
+  var $ = function (id) { return document.getElementById(id); };
+  var items = [];        // { file, url, isVideo, date, source, hint, tooBig, month, year, done }
+  var shared = { month: "", year: "" };
+  var split = false;
+  var voice = null;      // Blob
+  var sendState = null;  // { folder, uploaded:Set }
+
+  // ---------- התחלה ----------
+  document.title = CFG.siteName || document.title;
+  document.querySelectorAll("[data-site-name]").forEach(function (el) { el.textContent = CFG.siteName; });
+  document.querySelectorAll("[data-hero]").forEach(function (el) { el.src = CFG.heroImage; el.alt = CFG.heroAlt || ""; });
+  if (DEMO) $("demo-banner").hidden = false;
+  try { $("who").value = localStorage.getItem("archive-name") || ""; } catch (e) {}
+
+  $("pick").onclick = function () { $("file-input").click(); };
+  $("file-input").onchange = function (e) { addFiles(e.target.files); e.target.value = ""; };
+  $("clear").onclick = function () { reset(false); };
+  $("dates-split").onclick = function () { split = true; renderDates(); };
+  $("send").onclick = send;
+  $("retry").onclick = function () { $("send-fail").hidden = true; upload(); };
+  $("more").onclick = function () { reset(true); show("screen-upload"); };
+  $("who").oninput = function () { $("who-err").hidden = true; };
+
+  // ---------- בחירת קבצים וקריאת תאריך ----------
+  function addFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    if (!files.length) return;
+    $("pick-err").hidden = true;
+    Promise.all(files.map(readItem)).then(function (newItems) {
+      items = items.concat(newItems);
+      render();
+    });
+  }
+
+  function readItem(file) {
+    var isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp)$/i.test(file.name);
+    var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, date: null, source: "none",
+               hint: null, tooBig: file.size > MAX_BYTES, month: "", year: "" };
+    return findDate(file, isVideo).then(function (d) {
+      if (d && d.date) { it.date = d.date; it.source = d.source; }
+      else if (d && d.hint) { it.hint = d.hint; it.month = String(d.hint.m); it.year = String(d.hint.y); }
+      return it;
+    }).catch(function () { return it; });
+  }
+
+  function slice(file, start, end) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(new Uint8Array(r.result)); };
+      r.onerror = rej;
+      r.readAsArrayBuffer(file.slice(start, end));
+    });
+  }
+
+  function findDate(file, isVideo) {
+    var head = 1024 * 1024;
+    return slice(file, 0, head).then(function (buf) {
+      var d = isVideo ? null : exifDate(buf);
+      if (d) return { date: d, source: "exif" };
+      if (isVideo) {
+        d = mvhdDate(buf);
+        if (d) return { date: d, source: "video" };
+        if (file.size > head) {
+          return slice(file, Math.max(head, file.size - 2 * head), file.size).then(function (tail) {
+            var t = mvhdDate(tail);
+            return t ? { date: t, source: "video" } : nameDate(file.name);
+          });
+        }
+      }
+      return nameDate(file.name);
+    });
+  }
+
+  // תאריך צילום מתוך EXIF (JPEG, HEIC ועוד): מחפשים "Exif\0\0" ומשם קוראים
+  function exifDate(b) {
+    for (var i = 0; i < b.length - 14; i++) {
+      if (b[i] === 0x45 && b[i+1] === 0x78 && b[i+2] === 0x69 && b[i+3] === 0x66 && b[i+4] === 0 && b[i+5] === 0) {
+        var d = parseTiff(b, i + 6);
+        if (d) return d;
+      }
+    }
+    return null;
+  }
+  function parseTiff(b, t) {
+    var le = b[t] === 0x49 && b[t+1] === 0x49;
+    if (!le && !(b[t] === 0x4D && b[t+1] === 0x4D)) return null;
+    var u16 = function (o) { o += t; return le ? b[o] | b[o+1] << 8 : b[o] << 8 | b[o+1]; };
+    var u32 = function (o) { o += t; return le ? (b[o] | b[o+1] << 8 | b[o+2] << 16 | b[o+3] << 24) >>> 0 : (b[o] << 24 | b[o+1] << 16 | b[o+2] << 8 | b[o+3]) >>> 0; };
+    if (u16(2) !== 42) return null;
+    var found = {};
+    function ifd(off, depth) {
+      if (!off || t + off + 2 > b.length || depth > 2) return;
+      var n = u16(off);
+      for (var k = 0; k < n; k++) {
+        var e = off + 2 + k * 12;
+        if (t + e + 12 > b.length) return;
+        var tag = u16(e), val = u32(e + 8);
+        if (tag === 0x8769) ifd(val, depth + 1);
+        else if (tag === 0x9003 || tag === 0x9004 || tag === 0x0132) {
+          var s = "";
+          for (var c = 0; c < 19 && t + val + c < b.length; c++) s += String.fromCharCode(b[t + val + c]);
+          var m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(s);
+          if (m && +m[1] > 1990) found[tag] = m[1] + "-" + m[2] + "-" + m[3] + "T" + m[4] + ":" + m[5] + ":" + m[6];
+        }
+      }
+    }
+    ifd(u32(4), 0);
+    return found[0x9003] || found[0x9004] || found[0x0132] || null;
+  }
+
+  // תאריך יצירה של סרטון (MP4/MOV): תיבת mvhd, שניות מ-1904
+  function mvhdDate(b) {
+    for (var i = 0; i < b.length - 20; i++) {
+      if (b[i] === 0x6D && b[i+1] === 0x76 && b[i+2] === 0x68 && b[i+3] === 0x64) {
+        var v = b[i+4], o = i + 8, secs;
+        if (v === 1) secs = (b[o] * 2 ** 56) + (b[o+1] * 2 ** 48) + (b[o+2] * 2 ** 40) + (b[o+3] * 2 ** 32) + ((b[o+4] << 24 | b[o+5] << 16 | b[o+6] << 8 | b[o+7]) >>> 0);
+        else secs = (b[o] << 24 | b[o+1] << 16 | b[o+2] << 8 | b[o+3]) >>> 0;
+        var ms = (secs - 2082844800) * 1000, d = new Date(ms);
+        if (secs && d.getFullYear() >= 2005 && d.getFullYear() <= THIS_YEAR + 1) return localIso(d);
+      }
+    }
+    return null;
+  }
+  function localIso(d) {
+    var p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  // שם קובץ כמו IMG_20230514_123456.jpg. בוואטסאפ (IMG-20230514-WA0003) זה תאריך הקבלה, אז רק רמז
+  function nameDate(name) {
+    var m = /(?:^|\D)(20[0-3]\d)[-_]?(0[1-9]|1[0-2])[-_]?(0[1-9]|[12]\d|3[01])(?:\D|$)/.exec(name);
+    if (!m || +m[1] > THIS_YEAR) return null;
+    if (/-WA\d+|whatsapp/i.test(name)) return { hint: { y: +m[1], m: +m[2] } };
+    return { date: m[1] + "-" + m[2] + "-" + m[3], source: "filename" };
+  }
+
+  // ---------- תצוגה ----------
+  function thumbEl(it, small) {
+    var d = document.createElement("div");
+    d.className = "thumb" + (!it.date && !small ? " nodate" : "");
+    var media;
+    if (it.isVideo) {
+      media = document.createElement("video");
+      media.src = it.url + "#t=0.1"; media.muted = true; media.playsInline = true; media.preload = "metadata";
+    } else {
+      media = document.createElement("img");
+      media.src = it.url; media.alt = "";
+      media.onerror = function () { media.replaceWith(Object.assign(document.createElement("div"), { className: "ph", textContent: "תמונה" })); };
+    }
+    d.appendChild(media);
+    if (!it.date && !small) d.appendChild(Object.assign(document.createElement("div"), { className: "q", textContent: "?" }));
+    if (it.isVideo) d.appendChild(Object.assign(document.createElement("div"), { className: "vid", textContent: "▶" }));
+    return d;
+  }
+
+  function render() {
+    var has = items.length > 0;
+    document.body.classList.toggle("has-files", has);
+    $("intro").hidden = has; $("small-title").hidden = !has;
+    $("pick").hidden = has; $("chosen").hidden = !has;
+
+    var box = $("thumbs"); box.innerHTML = "";
+    var shown = items.length > 8 ? 7 : items.length;
+    for (var i = 0; i < shown; i++) box.appendChild(thumbEl(items[i]));
+    if (items.length > 8) box.appendChild(Object.assign(document.createElement("div"), { className: "thumb more", textContent: "+" + (items.length - 7) }));
+
+    $("count").textContent = "נבחרו " + countText(items);
+
+    var big = items.filter(function (x) { return x.tooBig; });
+    $("too-big").hidden = !big.length;
+    if (big.length) $("too-big").textContent = (big.length === 1 ? "קובץ אחד גדול מדי" : big.length + " קבצים גדולים מדי") +
+      " לגרסת הניסיון (עד " + (CFG.maxFileMB || 50) + "MB לקובץ). הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.";
+    renderDates();
+  }
+
+  function countText(list) {
+    var vids = list.filter(function (x) { return x.isVideo; }).length, pics = list.length - vids;
+    var parts = [];
+    if (pics) parts.push(pics === 1 ? "תמונה אחת" : pics + " תמונות");
+    if (vids) parts.push(vids === 1 ? "סרטון אחד" : vids + " סרטונים");
+    return parts.join(" ו");
+  }
+
+  function selects(cur, onChange) {
+    var m = document.createElement("select"), y = document.createElement("select");
+    m.setAttribute("aria-label", "חודש"); y.setAttribute("aria-label", "שנה");
+    m.add(new Option("לא זוכר חודש", ""));
+    MONTHS.forEach(function (n, i) { m.add(new Option(n, String(i + 1))); });
+    y.add(new Option("שנה", ""));
+    y.add(new Option("לא בטוח בשנה", "unsure"));
+    for (var yr = THIS_YEAR; yr >= 2015; yr--) y.add(new Option(String(yr), String(yr)));
+    y.add(new Option("לפני 2015", "before2015"));
+    m.value = cur.month; y.value = cur.year;
+    m.onchange = function () { onChange("month", m.value); };
+    y.onchange = function () { onChange("year", y.value); };
+    return [m, y];
+  }
+
+  function renderDates() {
+    var nodate = items.filter(function (x) { return !x.date; });
+    $("dates").hidden = !nodate.length;
+    if (!nodate.length) return;
+    var many = nodate.length > MAX_ROWS && !split;
+    var n = nodate.length;
+    $("dates-q").textContent = (n === 1 ? "לתמונה אחת אין תאריך" : "ל-" + n + " תמונות אין תאריך") + ". מתי זה היה בערך?";
+
+    var sh = $("dates-shared"); sh.innerHTML = "";
+    var each = $("dates-each"); each.innerHTML = "";
+    $("dates-split").hidden = !many;
+    if (many) {
+      selects(shared, function (k, v) { shared[k] = v; nodate.forEach(function (x) { x[k] = v; }); })
+        .forEach(function (s) { sh.appendChild(s); });
+      return;
+    }
+    nodate.forEach(function (it) {
+      var row = document.createElement("div"); row.className = "date-item";
+      row.appendChild(thumbEl(it, true));
+      selects(it, function (k, v) { it[k] = v; }).forEach(function (s) { row.appendChild(s); });
+      if (it.hint) row.appendChild(Object.assign(document.createElement("div"), { className: "date-hint", textContent: "הגיעה בוואטסאפ, אז אולי קצת לפני" }));
+      each.appendChild(row);
+    });
+  }
+
+  function reset(keepName) {
+    items.forEach(function (x) { URL.revokeObjectURL(x.url); });
+    items = []; shared = { month: "", year: "" }; split = false; sendState = null;
+    if (keepName) { voice = null; $("note").value = ""; setVoice("idle"); }
+    render();
+  }
+
+  function show(id) {
+    ["screen-upload", "screen-sending", "screen-done"].forEach(function (s) { $(s).hidden = s !== id; });
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- הקלטה ----------
+  var rec = null, chunks = [], timer = null;
+  if (!(navigator.mediaDevices && window.MediaRecorder)) $("rec").hidden = true;
+  function setVoice(s) {
+    $("voice-idle").hidden = s !== "idle"; $("voice-rec").hidden = s !== "rec"; $("voice-done").hidden = s !== "done";
+  }
+  function startRec() {
+    $("voice-err").hidden = true;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      chunks = []; rec = new MediaRecorder(stream);
+      rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        voice = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+        setVoice("done");
+      };
+      rec.start();
+      var t0 = Date.now();
+      $("rec-time").textContent = "0:00";
+      timer = setInterval(function () {
+        var s = Math.floor((Date.now() - t0) / 1000);
+        $("rec-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      }, 500);
+      setVoice("rec");
+    }).catch(function () { $("voice-err").hidden = false; setVoice("idle"); });
+  }
+  $("rec").onclick = startRec;
+  $("again").onclick = startRec;
+  $("voice-rec").onclick = function () { clearInterval(timer); if (rec && rec.state !== "inactive") rec.stop(); };
+
+  // ---------- שליחה ----------
+  function send() {
+    if (!items.length) { $("pick-err").hidden = false; return; }
+    var name = $("who").value.trim();
+    if (!name) { $("who-err").hidden = false; $("who").focus(); return; }
+    try { localStorage.setItem("archive-name", name); } catch (e) {}
+    if (rec && rec.state === "recording") { $("voice-rec").click(); setTimeout(send, 300); return; }
+    var stamp = localIso(new Date()).replace(/[:T]/g, "-");
+    sendState = { folder: "inbox/" + stamp + "_" + Math.random().toString(36).slice(2, 8), uploaded: {} };
+    show("screen-sending");
+    upload();
+  }
+
+  function sendable() { return items.filter(function (x) { return !x.tooBig; }); }
+
+  function fileKey(it, i) {
+    var ext = (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : "jpg"])[1].toLowerCase();
+    return sendState.folder + "/" + String(i + 1).padStart(3, "0") + "." + ext;
+  }
+
+  function info(list) {
+    return {
+      site: CFG.siteName, status: "pending", submitted_at: new Date().toISOString(),
+      name: $("who").value.trim(), note: $("note").value.trim(), voice: voice ? sendState.folder + "/voice" + voiceExt() : null,
+      user_agent: navigator.userAgent,
+      files: list.map(function (it, i) {
+        var precise = !!it.date;
+        return {
+          stored_as: fileKey(it, i), original_name: it.file.name, size: it.file.size, type: it.file.type,
+          date: it.date, date_source: it.source,
+          date_exact: precise,
+          approx_month: precise ? null : (it.month ? +it.month : null),
+          approx_year: precise ? null : (it.year || null),
+          whatsapp_hint: it.hint ? it.hint.y + "-" + String(it.hint.m).padStart(2, "0") : null
+        };
+      }),
+      skipped_too_big: items.filter(function (x) { return x.tooBig; }).map(function (x) { return x.file.name; })
+    };
+  }
+  function voiceExt() { return /mp4|aac/.test(voice.type) ? ".m4a" : /ogg/.test(voice.type) ? ".ogg" : ".webm"; }
+
+  function upload() {
+    window.onbeforeunload = function () { return "השליחה עוד לא הסתיימה"; };
+    var list = sendable();
+    var jobs = list.map(function (it, i) { return { key: fileKey(it, i), body: it.file, type: it.file.type || "application/octet-stream" }; });
+    if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
+    jobs.push({ key: sendState.folder + "/info.json", body: new Blob([JSON.stringify(info(list), null, 2)], { type: "application/json" }), type: "application/json" });
+
+    var total = jobs.reduce(function (s, j) { return s + j.body.size; }, 0) || 1;
+    var doneBytes = jobs.reduce(function (s, j) { return s + (sendState.uploaded[j.key] ? j.body.size : 0); }, 0);
+    var idx = 0;
+    function progress(extra) {
+      $("bar-fill").style.width = Math.min(100, Math.round((doneBytes + extra) / total * 100)) + "%";
+      var left = jobs.filter(function (j) { return !sendState.uploaded[j.key]; }).length;
+      $("sending-text").textContent = left ? "נשארו עוד " + left + " קבצים" : "כמעט סיימנו";
+    }
+    function next() {
+      while (idx < jobs.length && sendState.uploaded[jobs[idx].key]) idx++;
+      if (idx >= jobs.length) return finished(list.length);
+      var j = jobs[idx];
+      putWithRetry(j, 3, function (loaded) { progress(loaded); }).then(function () {
+        sendState.uploaded[j.key] = true; doneBytes += j.body.size; progress(0); next();
+      }).catch(function () {
+        window.onbeforeunload = null;
+        $("send-fail").hidden = false;
+      });
+    }
+    progress(0);
+    next();
+  }
+
+  function putWithRetry(job, tries, onProgress) {
+    return put(job, onProgress).catch(function (err) {
+      if (tries <= 1) throw err;
+      return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return putWithRetry(job, tries - 1, onProgress); });
+    });
+  }
+
+  function put(job, onProgress) {
+    if (DEMO) {
+      // הדגמה: מדמים שליחה, שום דבר לא יוצא מהטלפון
+      return new Promise(function (res) {
+        var p = 0, step = Math.max(job.body.size / 6, 1);
+        var t = setInterval(function () { p += step; onProgress(Math.min(p, job.body.size)); if (p >= job.body.size) { clearInterval(t); res(); } }, 60);
+      });
+    }
+    return new Promise(function (res, rej) {
+      var x = new XMLHttpRequest();
+      x.open("POST", CFG.supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/" + CFG.bucket + "/" + job.key);
+      x.setRequestHeader("apikey", CFG.supabaseAnonKey);
+      x.setRequestHeader("Authorization", "Bearer " + CFG.supabaseAnonKey);
+      x.setRequestHeader("Content-Type", job.type);
+      x.setRequestHeader("x-upsert", "false");
+      x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };
+      x.onload = function () {
+        // 409 = כבר קיים (נשלח בניסיון קודם) — זה בסדר
+        if (x.status >= 200 && x.status < 300 || x.status === 409) res(); else rej(new Error(x.status));
+      };
+      x.onerror = function () { rej(new Error("network")); };
+      x.send(job.body);
+    });
+  }
+
+  function finished(n) {
+    window.onbeforeunload = null;
+    $("done-text").textContent = "קיבלנו " + countText(sendable()) + ".";
+    $("done-demo").hidden = !DEMO;
+    show("screen-done");
+  }
+
+  render();
+})();

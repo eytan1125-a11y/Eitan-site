@@ -1,0 +1,15 @@
+// הגדרות היישוב. לכל יישוב או חווה חדשים מעתיקים את התיקייה ומשנים רק את הקובץ הזה.
+window.ARCHIVE_CONFIG = {
+  siteName: "ארכיון מצפה שי",
+  heroImage: "hill.jpg",
+  heroAlt: "הגבעה כמעט ריקה, עם מבנה אחד ודרך עפר",
+
+  // המחסן. כל עוד ריק, הדף עובד בתור הדגמה ושום דבר לא נשלח.
+  // Supabase: Project Settings → API → Project URL ו-anon public key.
+  supabaseUrl: "",
+  supabaseAnonKey: "",
+  bucket: "archive",
+
+  // בתוכנית החינמית של Supabase קובץ אחד יכול להיות עד 50MB.
+  maxFileMB: 50
+};

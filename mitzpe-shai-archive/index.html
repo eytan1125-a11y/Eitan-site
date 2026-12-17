@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארכיון מצפה שי</title>
+<meta name="description" content="לחצו כדי להוסיף תמונות לארכיון">
+<meta property="og:title" content="ארכיון מצפה שי">
+<meta property="og:description" content="לחצו כדי להוסיף תמונות לארכיון">
+<meta property="og:image" content="hill.jpg">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main class="phone">
+
+  <!-- מסך 1: בחירה ושליחה -->
+  <section id="screen-upload" class="screen">
+    <img class="hero" data-hero alt="">
+    <div class="demo-banner" id="demo-banner" hidden>גרסת הדגמה: התמונות עוד לא נשמרות</div>
+    <div class="body">
+
+      <div id="intro">
+        <div class="kicker" data-site-name></div>
+        <h1 class="title">גם היום הוא היסטוריה</h1>
+        <p class="sub">תמונות מפעם וגם מהיום. בעוד 20 שנה יחפשו אותן.</p>
+      </div>
+      <h1 id="small-title" class="small-title" data-site-name hidden></h1>
+
+      <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+      <button type="button" id="pick" class="pick">
+        <svg aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#1F4D45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M5 33l11-11 9 9 6-6 12 11"/><circle cx="32" cy="18" r="3"/></svg>
+        <span class="pick-main">בחירת תמונות וסרטונים</span>
+        <span class="pick-sub">אפשר לבחור הרבה ביחד</span>
+      </button>
+
+      <div id="chosen" hidden>
+        <div id="thumbs" class="thumbs"></div>
+        <div class="row-between">
+          <span id="count" class="count"></span>
+          <button type="button" id="clear" class="link">בחירה מחדש</button>
+        </div>
+        <div id="too-big" class="warn" hidden></div>
+      </div>
+
+      <div id="dates" class="field" hidden>
+        <div id="dates-q" class="date-q"></div>
+        <div id="dates-shared" class="date-row"></div>
+        <button type="button" id="dates-split" class="link" hidden>לכל תמונה תאריך אחר</button>
+        <div id="dates-each" class="date-list"></div>
+      </div>
+
+      <div class="field">
+        <label for="who" class="label">איך קוראים לך?</label>
+        <input id="who" type="text" autocomplete="name" placeholder="שם פרטי ומשפחה">
+        <div id="who-err" class="err" hidden>רק השם, כדי שנדע ממי זה הגיע</div>
+      </div>
+
+      <div class="field">
+        <label for="note" class="label">מי בתמונות ומה קורה שם?</label>
+        <div id="voice-idle" class="two">
+          <button type="button" id="rec" class="btn-outline">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>
+            <span>לספר בקול</span>
+          </button>
+          <input id="note" type="text" placeholder="או לכתוב כאן">
+        </div>
+        <button type="button" id="voice-rec" class="btn-recording" hidden>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>
+          <span>מקליט <span id="rec-time">0:00</span>. לחצו לסיום</span>
+        </button>
+        <div id="voice-done" class="recorded" hidden>
+          <span>ההקלטה נשמרה</span>
+          <button type="button" id="again" class="link">להקליט שוב</button>
+        </div>
+        <div id="voice-err" class="err" hidden>לא הצלחנו להפעיל את המיקרופון. אפשר לכתוב במקום.</div>
+      </div>
+
+      <div class="bottom">
+        <button type="button" id="send" class="btn-main">שליחה לארכיון</button>
+        <div id="pick-err" class="err center" hidden>קודם בוחרים תמונות או סרטונים</div>
+        <div class="fine">בלי הרשמה. לא מפרסמים כלום בלי לשאול.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- מסך 2: שולח -->
+  <section id="screen-sending" class="screen dark" hidden>
+    <div class="center-block">
+      <h1 class="title light">שולח…</h1>
+      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+      <div id="sending-text" class="sending-text"></div>
+      <div class="sending-note">לא לסגור את הדף עד שזה נגמר</div>
+      <div id="send-fail" hidden>
+        <div class="sending-text">משהו נתקע. מה שכבר נשלח נשמר.</div>
+        <button type="button" id="retry" class="btn-white">להמשיך מאיפה שעצרנו</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- מסך 3: תודה -->
+  <section id="screen-done" class="screen dark" hidden>
+    <div class="center-block">
+      <svg aria-hidden="true" width="92" height="92" viewBox="0 0 92 92" fill="none"><circle cx="46" cy="46" r="46" fill="#F3C877"/><path d="M27 47l13 13 26-27" stroke="#1F4D45" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 class="title light big">הגיע, תודה!</h1>
+      <p id="done-text" class="done-text"></p>
+      <p id="done-demo" class="done-demo" hidden>(זו הדגמה, שום דבר לא נשמר)</p>
+      <button type="button" id="more" class="btn-white">יש לי עוד תמונות</button>
+    </div>
+    <div class="done-bottom">
+      <div class="today-q">ככה זה התחיל. ומה קורה היום?</div>
+      <div class="today-sub">צלמו רגע אחד מהיום ושלחו. בעוד 20 שנה יחפשו בדיוק אותו.</div>
+      <img class="done-img" data-hero alt="">
+    </div>
+  </section>
+
+</main>
+</body>
+</html>
