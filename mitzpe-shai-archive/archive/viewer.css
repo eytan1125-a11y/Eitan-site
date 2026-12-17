@@ -11,7 +11,7 @@ body{font-family:Assistant,sans-serif;color:var(--ink)}
 .summary{font-size:16px;color:var(--pale)}
 .demo-banner{background:var(--sun);text-align:center;font-weight:700;font-size:15px;padding:6px 12px}
 .timeline{padding:8px 16px}
-.year{font-family:'Secular One',sans-serif;font-size:26px;color:var(--green);margin:18px 0 4px;position:sticky;top:0;background:#fff;padding:4px 0;z-index:2}
+.year{font-family:'Secular One',sans-serif;font-size:26px;color:var(--green);margin:18px 0 4px;position:sticky;top:60px;background:#fff;padding:4px 0;z-index:2}
 .month{font-size:17px;font-weight:700;color:var(--muted);margin:10px 0 8px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .cell{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--mint);cursor:pointer}
@@ -32,3 +32,7 @@ body{font-family:Assistant,sans-serif;color:var(--ink)}
 .nav{display:flex;justify-content:space-between;padding:8px 12px calc(12px + env(safe-area-inset-bottom))}
 .nav button{min-height:44px;border:0;background:none;color:#fff;font-family:inherit;font-size:18px;font-weight:600;cursor:pointer}
 .nav button:disabled{opacity:.3}
+
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px;background:#1F4D45}
+.tab{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;font-family:inherit;font-size:18px;font-weight:700;text-decoration:none;color:#fff;background:rgba(255,255,255,.12)}
+.tab.on{background:#fff;color:#1F4D45}
