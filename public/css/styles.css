@@ -150,6 +150,11 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .plan.featured .price { color: var(--cream); }
 .plan.featured li { color: #E8DFD0; }
 .plan.featured a { background: var(--accent-dark); border-color: var(--accent-dark); color: var(--white); font-weight: 700; }
+.plan .price-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+.plan .price-options .opt { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid rgba(200,183,161,.35); }
+.plan .price-options .opt:last-child { border-bottom: 0; padding-bottom: 0; }
+.plan .price-options span { font-size: 16px; font-weight: 600; color: #E8DFD0; }
+.plan .price-options strong { font-family: var(--serif); font-size: 32px; font-weight: 700; color: var(--cream); white-space: nowrap; }
 .plan .pill { position: absolute; top: 20px; left: 30px; background: var(--accent-dark); color: var(--white); font-size: 13px; font-weight: 700; padding: 5px 14px; border-radius: 999px; }
 
 /* AVAILABILITY */
