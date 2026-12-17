@@ -18,7 +18,10 @@
   document.title = CFG.siteName || document.title;
   document.querySelectorAll("[data-site-name]").forEach(function (el) { el.textContent = CFG.siteName; });
   document.querySelectorAll("[data-hero]").forEach(function (el) { el.src = CFG.heroImage; el.alt = CFG.heroAlt || ""; });
-  if (DEMO) $("demo-banner").hidden = false;
+  if (DEMO) {
+    $("demo-banner").hidden = false;
+    $("send").textContent = "שליחה (הדגמה, לא נשמר)";
+  }
   try { $("who").value = localStorage.getItem("archive-name") || ""; } catch (e) {}
 
   $("pick").onclick = function () { $("file-input").click(); };
@@ -377,8 +380,12 @@
 
   function finished(n) {
     window.onbeforeunload = null;
-    $("done-text").textContent = "קיבלנו " + countText(sendable()) + ".";
-    $("done-demo").hidden = !DEMO;
+    if (DEMO) {
+      $("done-title").textContent = "זו רק הדגמה";
+      $("done-text").textContent = "התמונות לא נשלחו ולא נשמרו בארכיון. הן נשארו רק בטלפון שלך, אל תמחקו אותן.";
+    } else {
+      $("done-text").textContent = "קיבלנו " + countText(sendable()) + ".";
+    }
     show("screen-done");
   }
 
