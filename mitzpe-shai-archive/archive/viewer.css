@@ -36,3 +36,15 @@ body{font-family:Assistant,sans-serif;color:var(--ink)}
 .tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px;background:#1F4D45}
 .tab{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;font-family:inherit;font-size:18px;font-weight:700;text-decoration:none;color:#fff;background:rgba(255,255,255,.12)}
 .tab.on{background:#fff;color:#1F4D45}
+
+.rm-link{align-self:flex-start;margin-top:6px;border:0;background:none;padding:6px 0;color:var(--pale);font-family:inherit;font-size:15px;text-decoration:underline;cursor:pointer}
+.rm-form{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:12px;border-radius:14px;background:rgba(255,255,255,.08)}
+.rm-title{font-size:18px;font-weight:700}
+.rm-sub{font-size:15px;color:var(--pale)}
+.rm-form label{font-size:15px;margin-top:4px}
+.rm-form textarea,.rm-form input{width:100%;border:0;border-radius:10px;padding:10px;font-family:inherit;font-size:17px}
+.rm-actions{display:flex;gap:10px;margin-top:6px}
+.rm-send{flex:1;min-height:44px;border:0;border-radius:12px;background:var(--sun);color:var(--ink);font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.rm-cancel{min-height:44px;border:0;background:none;color:#fff;font-family:inherit;font-size:17px;cursor:pointer}
+.rm-err{color:var(--sun);font-size:15px}
+.rm-done{margin-top:6px;font-size:16px;color:var(--sun);font-weight:700}

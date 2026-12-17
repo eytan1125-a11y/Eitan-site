@@ -86,11 +86,31 @@
     $("v-note").textContent = it.note || "";
     $("v-name").textContent = it.name ? "שלח/ה: " + it.name : "";
     var a = $("v-voice"); a.hidden = !it.voice; if (it.voice) a.src = it.voice; else a.removeAttribute("src");
+    $("rm-open").hidden = !(LIVE && it.path); $("rm-form").hidden = true; $("rm-done").hidden = true; $("rm-err").hidden = true;
     $("prev").disabled = i === 0; $("next").disabled = i === list.length - 1;
     $("viewer").hidden = false; document.body.style.overflow = "hidden";
   }
   function close() { $("viewer").hidden = true; $("media").innerHTML = ""; $("v-voice").pause(); document.body.style.overflow = ""; }
   $("close").onclick = close;
+
+  // בקשה להסרה: נשמרת אצל איתן. רק הוא מחליט ומסיר.
+  $("rm-open").onclick = function () { $("rm-open").hidden = true; $("rm-form").hidden = false; $("rm-reason").focus(); };
+  $("rm-cancel").onclick = function () { $("rm-form").hidden = true; $("rm-open").hidden = false; };
+  $("rm-form").onsubmit = function (e) {
+    e.preventDefault();
+    var it = list[cur], btn = $("rm-send");
+    btn.disabled = true; $("rm-err").hidden = true;
+    var headers = { "apikey": CFG.supabaseAnonKey, "Content-Type": "application/json", "Prefer": "return=minimal" };
+    if (/^eyJ/.test(CFG.supabaseAnonKey)) headers.Authorization = "Bearer " + CFG.supabaseAnonKey;
+    fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/removal_requests", {
+      method: "POST", headers: headers,
+      body: JSON.stringify({ path: it.path, reason: $("rm-reason").value.trim() || null, contact: $("rm-contact").value.trim() || null })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      $("rm-form").hidden = true; $("rm-done").hidden = false;
+      $("rm-reason").value = ""; $("rm-contact").value = "";
+    }).catch(function () { $("rm-err").hidden = false; }).then(function () { btn.disabled = false; });
+  };
   $("prev").onclick = function () { if (cur > 0) open(cur - 1); };
   $("next").onclick = function () { if (cur < list.length - 1) open(cur + 1); };
   document.addEventListener("keydown", function (e) { if (!$("viewer").hidden && e.key === "Escape") close(); });

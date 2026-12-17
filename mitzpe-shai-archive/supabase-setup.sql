@@ -66,3 +66,22 @@ $$;
 drop policy if exists "visitors see approved files" on storage.objects;
 create policy "visitors see approved files" on storage.objects
   for select to anon using (bucket_id = 'archive' and public.archive_file_is_public(name));
+
+-- ===== בקשות הסרה (17.12.2026) =====
+-- מבחוץ אפשר רק לשלוח בקשה. רק איתן רואה ומחליט. להסיר: status = 'hidden' ב-archive_items.
+create table if not exists public.removal_requests (
+  id bigint generated always as identity primary key,
+  path text not null,
+  reason text,
+  contact text,
+  status text not null default 'new',
+  created_at timestamptz not null default now(),
+  constraint rr_path check (path like 'inbox/%' and length(path) < 200),
+  constraint rr_len check (coalesce(length(reason),0) <= 2000 and coalesce(length(contact),0) <= 200),
+  constraint rr_status check (status in ('new','removed','kept'))
+);
+alter table public.removal_requests enable row level security;
+grant insert (path, reason, contact) on public.removal_requests to anon;
+drop policy if exists "visitors can ask for removal" on public.removal_requests;
+create policy "visitors can ask for removal" on public.removal_requests
+  for insert to anon with check (status = 'new');

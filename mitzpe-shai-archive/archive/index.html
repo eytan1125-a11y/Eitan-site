@@ -42,6 +42,21 @@
     <div id="v-note" class="v-note"></div>
     <div id="v-name" class="v-name"></div>
     <audio id="v-voice" controls hidden></audio>
+    <button type="button" id="rm-open" class="rm-link" hidden>בקשה להסרת התמונה</button>
+    <form id="rm-form" class="rm-form" hidden>
+      <div class="rm-title">בקשה להסרה</div>
+      <div class="rm-sub">הבקשה תגיע לאיתן, והוא יחליט אם להסיר.</div>
+      <label for="rm-reason">למה? (לא חובה)</label>
+      <textarea id="rm-reason" rows="2" maxlength="2000" placeholder="למשל: הילד שלי בתמונה"></textarea>
+      <label for="rm-contact">שם או טלפון, אם רוצים שיחזרו אליך (לא חובה)</label>
+      <input id="rm-contact" type="text" maxlength="200" autocomplete="name">
+      <div class="rm-actions">
+        <button type="submit" id="rm-send" class="rm-send">שליחת הבקשה</button>
+        <button type="button" id="rm-cancel" class="rm-cancel">ביטול</button>
+      </div>
+      <div id="rm-err" class="rm-err" hidden>לא הצלחנו לשלוח. נסו שוב עוד מעט.</div>
+    </form>
+    <div id="rm-done" class="rm-done" hidden>הבקשה נשלחה לאיתן. תודה.</div>
   </div>
   <div class="nav">
     <button type="button" id="prev">הקודמת ›</button>
