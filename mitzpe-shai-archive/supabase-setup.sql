@@ -23,8 +23,8 @@ on storage.objects for insert to anon
 with check (bucket_id = 'archive' and (storage.foldername(name))[1] = 'inbox' and public.archive_under_cap());
 
 -- ===== רשימת הפריטים והצפייה (נוסף כשחיברנו את Supabase, 17.12.2026) =====
--- כל קובץ שעולה נרשם בטבלה archive_items בסטטוס pending. בארכיון מופיעים רק פריטים בסטטוס approved.
--- לאשר פריט: update public.archive_items set status = 'approved' where path = '...';
+-- כל קובץ שעולה נרשם בטבלה archive_items ומופיע בארכיון מיד (החלטה של איתן, 17.12.2026).
+-- להסתיר פריט: update public.archive_items set status = 'hidden' where path = '...';
 create table if not exists public.archive_items (
   id bigint generated always as identity primary key,
   path text not null unique,
@@ -37,7 +37,7 @@ create table if not exists public.archive_items (
   name text,
   note text,
   voice text,
-  status text not null default 'pending',
+  status text not null default 'approved',
   created_at timestamptz not null default now(),
   constraint path_in_inbox check (path like 'inbox/%' and folder like 'inbox/%' and length(path) < 200),
   constraint voice_in_folder check (voice is null or (voice like 'inbox/%' and length(voice) < 200)),
@@ -52,7 +52,7 @@ grant insert on public.archive_items to anon;
 grant select (id, path, type, date, date_exact, year, month, name, note, voice, created_at) on public.archive_items to anon;
 drop policy if exists "visitors add pending items" on public.archive_items;
 create policy "visitors add pending items" on public.archive_items
-  for insert to anon with check (status = 'pending');
+  for insert to anon with check (status = 'approved');  -- השם נשאר מהגרסה הראשונה
 drop policy if exists "everyone sees approved items" on public.archive_items;
 create policy "everyone sees approved items" on public.archive_items
   for select to anon using (status = 'approved');
