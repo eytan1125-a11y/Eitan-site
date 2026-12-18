@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ניהול הארכיון</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="admin.css">
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="auth.js"></script>
+<script src="whatsapp.js"></script>
+<script src="admin.js" defer></script>
+</head>
+<body>
+<main class="phone admin">
+  <nav class="tabs" aria-label="ניווט">
+    <a class="tab" href="/">הוספת תמונות</a>
+    <a class="tab" href="/archive/">לצפייה בארכיון</a>
+  </nav>
+  <div class="body">
+    <h1 class="title">ניהול הארכיון</h1>
+    <div id="not-admin" class="warn" hidden>הדף הזה רק לאיתן.</div>
+
+    <div id="admin-area" hidden>
+      <section class="card">
+        <h2>הוספת אנשים</h2>
+        <p class="sub">הדביקו כאן כתובות מייל, כמה שרוצים. אפשר להעתיק רשימה שלמה מוואטסאפ, מאקסל או ממייל, עם שמות ופסיקים באמצע. אנחנו נמצא את הכתובות לבד.</p>
+        <textarea id="paste" rows="6" dir="ltr" placeholder="dana@gmail.com, yossi@walla.co.il&#10;..."></textarea>
+        <div id="paste-count" class="sub"></div>
+        <button type="button" id="add" class="btn-main">הוספה לרשימה</button>
+        <div id="add-msg" class="ok-msg" hidden></div>
+      </section>
+
+      <section class="card">
+        <h2>צ'אטים שמחכים לך</h2>
+        <div id="pending" class="stack"></div>
+      </section>
+
+      <section class="card">
+        <h2>בקשות הסרה</h2>
+        <div id="removals" class="stack"></div>
+      </section>
+
+      <section class="card">
+        <h2>מי ברשימה <span id="m-count" class="count"></span></h2>
+        <input id="m-filter" type="text" dir="ltr" placeholder="חיפוש ברשימה">
+        <div id="members" class="members"></div>
+      </section>
+    </div>
+  </div>
+</main>
+</body>
+</html>

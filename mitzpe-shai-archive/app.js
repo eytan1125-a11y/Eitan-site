@@ -23,6 +23,9 @@
     $("send").textContent = "שליחה (הדגמה, לא נשמר)";
   }
   try { $("who").value = localStorage.getItem("archive-name") || ""; } catch (e) {}
+  var AUTH = window.ArchiveAuth;
+  // השם מחשבון Google, אם עוד לא כתבו שם
+  if (AUTH && AUTH.live) AUTH.ready.then(function () { if (!$("who").value) AUTH.name().then(function (n) { if (n && !$("who").value) $("who").value = n; }); });
 
   $("pick").onclick = function () { $("file-input").click(); };
   $("file-input").onchange = function (e) { addFiles(e.target.files); e.target.value = ""; };
@@ -46,9 +49,11 @@
 
   function readItem(file) {
     var isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp)$/i.test(file.name);
-    var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, date: null, source: "none",
-               hint: null, tooBig: isVideo && file.size > MAX_BYTES, month: "", year: "" };
-    return findDate(file, isVideo).then(function (d) {
+    var isDoc = !isVideo && !/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name);
+    var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, isDoc: isDoc, date: null, source: "none",
+               hint: null, tooBig: (isVideo || isDoc) && file.size > MAX_BYTES, month: "", year: "" };
+    // במסמכים אין תאריך צילום. רק שם קובץ, ואחרת שואלים.
+    return (isDoc ? Promise.resolve(nameDate(file.name)) : findDate(file, isVideo)).then(function (d) {
       if (d && d.date) { it.date = d.date; it.source = d.source; }
       else if (d && d.hint) { it.hint = d.hint; it.month = String(d.hint.m); it.year = String(d.hint.y); }
       return it;
@@ -151,7 +156,9 @@
     var d = document.createElement("div");
     d.className = "thumb" + (!it.date && !small ? " nodate" : "");
     var media;
-    if (it.isVideo) {
+    if (it.isDoc) {
+      media = Object.assign(document.createElement("div"), { className: "ph doc", textContent: "📄 " + it.file.name });
+    } else if (it.isVideo) {
       media = document.createElement("video");
       media.src = it.url + "#t=0.1"; media.muted = true; media.playsInline = true; media.preload = "metadata";
     } else {
@@ -169,7 +176,7 @@
     var has = items.length > 0;
     document.body.classList.toggle("has-files", has);
     $("intro").hidden = has; $("small-title").hidden = !has;
-    $("pick").hidden = has; $("chosen").hidden = !has;
+    $("pick").hidden = has; $("chosen").hidden = !has; $("chat-open").hidden = has;
 
     var box = $("thumbs"); box.innerHTML = "";
     var shown = items.length > 8 ? 7 : items.length;
@@ -186,10 +193,12 @@
   }
 
   function countText(list) {
-    var vids = list.filter(function (x) { return x.isVideo; }).length, pics = list.length - vids;
+    var vids = list.filter(function (x) { return x.isVideo; }).length, docs = list.filter(function (x) { return x.isDoc; }).length;
+    var pics = list.length - vids - docs;
     var parts = [];
     if (pics) parts.push(pics === 1 ? "תמונה אחת" : pics + " תמונות");
     if (vids) parts.push(vids === 1 ? "סרטון אחד" : vids + " סרטונים");
+    if (docs) parts.push(docs === 1 ? "מסמך אחד" : docs + " מסמכים");
     return parts.join(" ו");
   }
 
@@ -214,7 +223,7 @@
     if (!nodate.length) return;
     var many = nodate.length > MAX_ROWS && !split;
     var n = nodate.length;
-    $("dates-q").textContent = (n === 1 ? "לתמונה אחת אין תאריך" : "ל-" + n + " תמונות אין תאריך") + ". מתי זה היה בערך?";
+    $("dates-q").textContent = (n === 1 ? "לקובץ אחד אין תאריך" : "ל-" + n + " קבצים אין תאריך") + ". מתי זה היה בערך?";
 
     var sh = $("dates-shared"); sh.innerHTML = "";
     var each = $("dates-each"); each.innerHTML = "";
@@ -291,7 +300,7 @@
   function sendable() { return items.filter(function (x) { return !x.tooBig; }); }
 
   function fileKey(it, i) {
-    var ext = it.upload && it.upload !== it.file ? "jpg" : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : "jpg"])[1].toLowerCase();
+    var ext = it.upload && it.upload !== it.file ? "jpg" : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : it.isDoc ? "bin" : "jpg"])[1].toLowerCase();
     return sendState.folder + "/" + String(i + 1).padStart(3, "0") + "." + ext;
   }
 
@@ -329,7 +338,7 @@
   var MAX_IMAGE_BYTES = (CFG.maxImageMB || 1.5) * 1024 * 1024;
   function prepare(it) {
     if (it.upload) return Promise.resolve();
-    if (it.isVideo || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.file; return Promise.resolve(); }
+    if (it.isVideo || it.isDoc || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.file; return Promise.resolve(); }
     return createImageBitmap(it.file, { imageOrientation: "from-image" }).then(function (bmp) {
       var sides = [2560, 2048, 1600, 1280], qs = [0.85, 0.75, 0.65];
       var tries = [];
@@ -398,17 +407,18 @@
     var rows = list.map(function (it, i) {
       var precise = !!it.date, y = parseInt(it.year, 10), m = parseInt(it.month, 10);
       return {
-        path: fileKey(it, i), folder: sendState.folder, type: it.isVideo ? "video" : "image",
+        path: fileKey(it, i), folder: sendState.folder, type: it.isVideo ? "video" : it.isDoc ? "document" : "image",
+        title: it.isDoc ? it.file.name.replace(/\.[^.]{1,5}$/, "").slice(0, 300) : null,
         date: precise ? String(it.date).slice(0, 10) : null, date_exact: precise,
         year: precise || isNaN(y) ? null : y, month: precise || isNaN(m) ? null : m,
         name: name || null, note: note || null, voice: voice ? sendState.folder + "/voice" + voiceExt() : null
       };
     });
     if (!rows.length) return Promise.resolve();
-    var headers = { "apikey": CFG.supabaseAnonKey, "Content-Type": "application/json", "Prefer": "return=minimal,resolution=ignore-duplicates" };
-    if (/^eyJ/.test(CFG.supabaseAnonKey)) headers.Authorization = "Bearer " + CFG.supabaseAnonKey;
-    return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/archive_items?on_conflict=path", {
-      method: "POST", headers: headers, body: JSON.stringify(rows)
+    return AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal,resolution=ignore-duplicates" }).then(function (headers) {
+      return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/archive_items?on_conflict=path", {
+        method: "POST", headers: headers, body: JSON.stringify(rows)
+      });
     }).then(function (r) { if (!r.ok) throw new Error(r.status); });
   }
 
@@ -427,12 +437,11 @@
         var t = setInterval(function () { p += step; onProgress(Math.min(p, job.body.size)); if (p >= job.body.size) { clearInterval(t); res(); } }, 60);
       });
     }
-    return new Promise(function (res, rej) {
+    // כל קובץ נשלח עם הכניסה של מי ששולח (רק מי שברשימה יכול להעלות)
+    return AUTH.headers().then(function (h) { return new Promise(function (res, rej) {
       var x = new XMLHttpRequest();
       x.open("POST", CFG.supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/" + CFG.bucket + "/" + job.key);
-      x.setRequestHeader("apikey", CFG.supabaseAnonKey);
-      // מפתח ישן (anon, מתחיל ב-eyJ) נשלח גם כ-Bearer. מפתח חדש (sb_publishable_) רק ב-apikey.
-      if (/^eyJ/.test(CFG.supabaseAnonKey)) x.setRequestHeader("Authorization", "Bearer " + CFG.supabaseAnonKey);
+      Object.keys(h).forEach(function (k) { x.setRequestHeader(k, h[k]); });
       x.setRequestHeader("Content-Type", job.type);
       x.setRequestHeader("x-upsert", "false");
       x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };
@@ -442,7 +451,7 @@
       };
       x.onerror = function () { rej(new Error("network")); };
       x.send(job.body);
-    });
+    }); });
   }
 
   function finished(n) {
@@ -451,6 +460,7 @@
       $("done-title").textContent = "זו רק הדגמה";
       $("done-text").textContent = "התמונות לא נשלחו ולא נשמרו בארכיון. הן נשארו רק בטלפון שלך, אל תמחקו אותן.";
     } else {
+      $("done-title").textContent = "הגיע, תודה!";
       $("done-text").textContent = "קיבלנו " + countText(sendable()) + ".";
     }
     show("screen-done");

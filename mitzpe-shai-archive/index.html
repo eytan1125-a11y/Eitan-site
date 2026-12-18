@@ -13,8 +13,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="auth.css">
 <script src="config.js"></script>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="auth.js"></script>
+<script src="whatsapp.js"></script>
 <script src="app.js" defer></script>
+<script src="chat-import.js" defer></script>
 </head>
 <body>
 <main class="phone">
@@ -37,11 +42,15 @@
       </div>
       <h1 id="small-title" class="small-title" data-site-name hidden></h1>
 
-      <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+      <input type="file" id="file-input" accept="image/*,video/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx" multiple hidden>
       <button type="button" id="pick" class="pick">
         <svg aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#1F4D45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M5 33l11-11 9 9 6-6 12 11"/><circle cx="32" cy="18" r="3"/></svg>
         <span class="pick-main">בחירת תמונות וסרטונים</span>
-        <span class="pick-sub">אפשר לבחור הרבה ביחד</span>
+        <span class="pick-sub">אפשר לבחור הרבה ביחד. גם מסמכים (PDF, Word)</span>
+      </button>
+      <button type="button" id="chat-open" class="chat-open">
+        <span class="chat-open-main">ייבוא צ'אט מוואטסאפ</span>
+        <span class="chat-open-sub">שיחות מהקבוצות של היישוב, עם תאריכים ושמות</span>
       </button>
 
       <div id="chosen" hidden>
@@ -89,8 +98,44 @@
       <div class="bottom">
         <button type="button" id="send" class="btn-main">שליחה לארכיון</button>
         <div id="pick-err" class="err center" hidden>קודם בוחרים תמונות או סרטונים</div>
-        <div class="fine">בלי הרשמה. מה שנשלח מופיע בארכיון של השכונה.</div>
+        <div class="fine">מה שנשלח מופיע מיד בארכיון, ורק אנשי היישוב שברשימה רואים אותו.</div>
       </div>
+    </div>
+  </section>
+
+  <!-- ייבוא צ'אט וואטסאפ -->
+  <section id="screen-chat" class="screen" hidden>
+    <nav class="tabs" aria-label="ניווט">
+      <a class="tab" href="./">הוספת תמונות</a>
+      <a class="tab" href="archive/">לצפייה בארכיון</a>
+    </nav>
+    <div class="body">
+      <h1 class="title">ייבוא צ'אט מוואטסאפ</h1>
+      <ol class="how">
+        <li>בוואטסאפ פותחים את הקבוצה או השיחה.</li>
+        <li>לוחצים על השם שלה למעלה (באייפון) או על ⋮ ואז "עוד" (באנדרואיד).</li>
+        <li>בוחרים "ייצוא צ'אט", ואז "בלי מדיה".</li>
+        <li>שומרים את הקובץ בטלפון ("שמירה בקבצים"), וחוזרים לכאן.</li>
+      </ol>
+      <input type="file" id="chat-input" accept=".txt,.zip,text/plain,application/zip" hidden>
+      <button type="button" id="chat-pick" class="btn-main">בחירת הקובץ ששמרתי</button>
+      <div id="chat-err" class="err" hidden></div>
+
+      <div id="chat-preview" hidden>
+        <div id="chat-summary" class="chat-summary"></div>
+        <div id="chat-box"></div>
+        <div class="field">
+          <label for="chat-title" class="label">איך לקרוא לצ'אט הזה?</label>
+          <input id="chat-title" type="text" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="chat-note" class="label">משהו להוסיף? (לא חובה)</label>
+          <input id="chat-note" type="text" maxlength="2000" placeholder="למשל: הקבוצה של הוועד בשנה הראשונה">
+        </div>
+        <div class="fine">מספרי טלפון הוסתרו. איתן יעבור על הצ'אט לפני שהוא מופיע בארכיון.</div>
+        <button type="button" id="chat-send" class="btn-main">שליחה לארכיון</button>
+      </div>
+      <button type="button" id="chat-back" class="link">חזרה</button>
     </div>
   </section>
 

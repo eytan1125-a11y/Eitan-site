@@ -48,3 +48,16 @@ body{font-family:Assistant,sans-serif;color:var(--ink)}
 .rm-cancel{min-height:44px;border:0;background:none;color:#fff;font-family:inherit;font-size:17px;cursor:pointer}
 .rm-err{color:var(--sun);font-size:15px}
 .rm-done{margin-top:6px;font-size:16px;color:var(--sun);font-weight:700}
+
+.search{padding:12px 16px 0}
+.search input{width:100%;height:50px;border:1px solid #7C918A;border-radius:12px;padding:0 14px;font-family:inherit;font-size:18px}
+.q-info{margin-top:6px;font-size:16px;color:var(--muted)}
+.cell .doc,.cell .chatcell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;padding:6px;text-align:center;font-family:inherit;color:var(--green);font-size:13px;font-weight:600;line-height:1.2;overflow:hidden;word-break:break-word}
+.cell .doc b,.cell .chatcell b{font-size:28px}
+.cell .chatcell{background:#DCF8C6}
+.media .doc-open{display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;text-align:center}
+.media .doc-open .icon{font-size:72px}
+.media .doc-open .name{font-size:18px;word-break:break-word}
+.media .doc-open a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:14px;background:var(--sun);color:var(--ink);font-size:19px;font-weight:700;text-decoration:none}
+.media.chat-media{display:block;overflow:auto;padding:64px 12px 0}
+.media.chat-media .chat{min-height:min-content}
