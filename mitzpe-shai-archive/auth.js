@@ -85,6 +85,11 @@
       '<button type="submit" class="gate-btn">שליחת קישור</button></form>' +
       '<div id="g-msg" class="gate-msg"></div>';
     var m = c.querySelector("#g-msg"); m.textContent = msg || "";
+    // כל עוד Google לא הופעל ב-Supabase, מסתירים את הכפתור (אחרת מקבלים דף שגיאה)
+    var gBtn = c.querySelector("#g-google"), gOr = c.querySelector(".gate-or");
+    gBtn.hidden = true; gOr.hidden = true;
+    fetch(base + "/auth/v1/settings", { headers: { apikey: CFG.supabaseAnonKey } }).then(function (r) { return r.json(); })
+      .then(function (s) { if (s && s.external && s.external.google) { gBtn.hidden = false; gOr.hidden = false; } }).catch(function () {});
     c.querySelector("#g-google").onclick = function () {
       m.textContent = "";
       client.auth.signInWithOAuth({ provider: "google", options: { redirectTo: here(), queryParams: { prompt: "select_account" } } })
