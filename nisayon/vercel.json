@@ -4,25 +4,25 @@
   "cleanUrls": true,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "nisayon-eitan.vercel.app"
         }
       ],
-      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/:path*",
+      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/$1",
       "permanent": false
     },
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "mitzpe-shai-archive-nisayon.vercel.app"
         }
       ],
-      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/:path*",
+      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/$1",
       "permanent": false
     }
   ]
