@@ -1,5 +1,29 @@
 {
   "buildCommand": "sh build.sh",
   "outputDirectory": "dist",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "nisayon-eitan.vercel.app"
+        }
+      ],
+      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/:path*",
+      "permanent": false
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "mitzpe-shai-archive-nisayon.vercel.app"
+        }
+      ],
+      "destination": "https://mitzpe-shai-archive-nisayon-eytan5.vercel.app/:path*",
+      "permanent": false
+    }
+  ]
 }
