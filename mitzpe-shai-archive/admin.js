@@ -6,6 +6,7 @@
   var base = (CFG.supabaseUrl || "").replace(/\/$/, "");
   var $ = function (id) { return document.getElementById(id); };
   var EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  var ITEMS = "/rest/v1/" + (CFG.itemsTable || "archive_items"), REMOVALS = "/rest/v1/" + (CFG.removalsTable || "removal_requests");
   var members = [], me = null;
 
   if (!AUTH || !AUTH.live) { $("not-admin").hidden = false; $("not-admin").textContent = "המחסן לא מחובר (גרסת הדגמה)."; return; }
@@ -14,7 +15,9 @@
     me = m;
     if (!m.admin) { $("not-admin").hidden = false; return; }
     $("admin-area").hidden = false;
-    loadMembers(); loadPending(); loadRemovals();
+    // אתר שפתוח לכולם: אין רשימת מורשים לנהל
+    if (CFG.openToAll) document.querySelectorAll("[data-members]").forEach(function (s) { s.hidden = true; }); else loadMembers();
+    loadPending(); loadRemovals();
   });
 
   function api(path, opts) {
@@ -81,7 +84,7 @@
   // ---------- צ'אטים שמחכים ----------
   function loadPending() {
     var box = $("pending");
-    api("/rest/v1/archive_items?select=id,path,title,name,note,date,created_at&type=eq.chat&status=eq.pending&order=created_at.asc").then(function (rows) {
+    api(ITEMS + "?select=id,path,title,name,note,date,created_at&type=eq.chat&status=eq.pending&order=created_at.asc").then(function (rows) {
       box.innerHTML = "";
       if (!rows.length) { box.appendChild(el("div", "empty-note", "אין צ'אטים שמחכים.")); return; }
       rows.forEach(function (it) {
@@ -104,7 +107,7 @@
     });
   }
   function setStatus(it, status, card, done) {
-    api("/rest/v1/archive_items?id=eq." + it.id, { method: "PATCH", body: { status: status }, headers: { Prefer: "return=minimal" } })
+    api(ITEMS + "?id=eq." + it.id, { method: "PATCH", body: { status: status }, headers: { Prefer: "return=minimal" } })
       .then(function () { card.innerHTML = ""; card.appendChild(el("div", "ok-msg", (it.title || "") + ": " + done)); })
       .catch(function () { alert("לא הצלחנו לשמור. נסו שוב."); });
   }
@@ -112,7 +115,7 @@
   // ---------- בקשות הסרה ----------
   function loadRemovals() {
     var box = $("removals");
-    api("/rest/v1/removal_requests?select=id,path,reason,contact,requested_by,created_at&status=eq.new&order=created_at.asc").then(function (rows) {
+    api(REMOVALS + "?select=id,path,reason,contact,requested_by,created_at&status=eq.new&order=created_at.asc").then(function (rows) {
       box.innerHTML = "";
       if (!rows.length) { box.appendChild(el("div", "empty-note", "אין בקשות חדשות.")); return; }
       sign(rows.map(function (r) { return r.path; })).then(function (u) {
@@ -124,13 +127,13 @@
           card.appendChild(el("div", "item-sub", fmt(rq.created_at) + (rq.requested_by ? " · " + rq.requested_by : "") + (rq.contact ? " · " + rq.contact : "")));
           var row = el("div", "row");
           row.appendChild(btn("להסיר מהארכיון", true, function () {
-            api("/rest/v1/archive_items?path=eq." + encodeURIComponent(rq.path), { method: "PATCH", body: { status: "hidden" }, headers: { Prefer: "return=minimal" } })
-              .then(function () { return api("/rest/v1/removal_requests?id=eq." + rq.id, { method: "PATCH", body: { status: "removed" }, headers: { Prefer: "return=minimal" } }); })
+            api(ITEMS + "?path=eq." + encodeURIComponent(rq.path), { method: "PATCH", body: { status: "hidden" }, headers: { Prefer: "return=minimal" } })
+              .then(function () { return api(REMOVALS + "?id=eq." + rq.id, { method: "PATCH", body: { status: "removed" }, headers: { Prefer: "return=minimal" } }); })
               .then(function () { card.innerHTML = ""; card.appendChild(el("div", "ok-msg", "הוסר מהארכיון (נשאר שמור אצלך).")); })
               .catch(function () { alert("לא הצלחנו לשמור. נסו שוב."); });
           }));
           row.appendChild(btn("להשאיר", false, function () {
-            api("/rest/v1/removal_requests?id=eq." + rq.id, { method: "PATCH", body: { status: "kept" }, headers: { Prefer: "return=minimal" } })
+            api(REMOVALS + "?id=eq." + rq.id, { method: "PATCH", body: { status: "kept" }, headers: { Prefer: "return=minimal" } })
               .then(function () { card.innerHTML = ""; card.appendChild(el("div", "ok-msg", "נשאר בארכיון.")); });
           }));
           card.appendChild(row);

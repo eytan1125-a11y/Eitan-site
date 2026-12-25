@@ -69,7 +69,7 @@
       if (!r.ok) throw new Error(r.status);
       return AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal" });
     }).then(function (h) {
-      return fetch(base + "/rest/v1/archive_items", { method: "POST", headers: h, body: JSON.stringify({
+      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items"), { method: "POST", headers: h, body: JSON.stringify({
         path: path, folder: folder, type: "chat", status: "pending",
         date: chat.messages[0].t.slice(0, 10), date_exact: true,
         title: title.slice(0, 300), name: name || null, note: note || null, search_text: W.searchText(chat)

@@ -416,7 +416,7 @@
     });
     if (!rows.length) return Promise.resolve();
     return AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal,resolution=ignore-duplicates" }).then(function (headers) {
-      return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/archive_items?on_conflict=path", {
+      return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?on_conflict=path", {
         method: "POST", headers: headers, body: JSON.stringify(rows)
       });
     }).then(function (r) { if (!r.ok) throw new Error(r.status); });

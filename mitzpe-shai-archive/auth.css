@@ -1,5 +1,8 @@
 /* מסך כניסה, פס משתמש, וצ'אט וואטסאפ. משותף לכל הדפים. */
 .gated main{display:none}
+.gate [hidden]{display:none}
+/* אתר תצוגה: מי שאינו מנהל לא רואה את ההעלאה */
+.view-only .tabs,.view-only .add{display:none}
 .gate{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;background:#fff;font-family:Assistant,sans-serif;color:#1B2926}
 .gate-hero{display:block;width:100%;height:190px;object-fit:cover;object-position:50% 30%}
 .gate-body{padding:20px 24px 32px;display:flex;flex-direction:column;gap:14px}

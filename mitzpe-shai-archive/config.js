@@ -15,4 +15,7 @@ window.ARCHIVE_CONFIG = {
 
   // תמונות מוקטנות לפני השליחה לעד 1.5MB (החלטה של איתן). סרטונים נשלחים כמו שהם.
   maxImageMB: 1.5
+
+  // אפשרויות לאתר נוסף על אותו מחסן (ראו nisayon/config.js). כאן לא צריך אותן:
+  // itemsTable, removalsTable, whoamiFn, searchFn, loginText, googleOnly, openToAll, adminUploadsOnly
 };

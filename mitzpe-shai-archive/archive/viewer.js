@@ -26,7 +26,7 @@
 
   function loadLive() {
     return AUTH.headers().then(function (headers) {
-      return fetch(base + "/rest/v1/archive_items?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
+      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (rows) {
           var paths = [];
@@ -103,11 +103,11 @@
   function search() {
     var q = $("q").value.trim(), seq = ++qSeq;
     if (!q) { list = all; $("q-info").hidden = true; render(); return; }
-    var server = LIVE ? AUTH.rpc("search_archive", { q: q }).catch(function () { return []; }) : Promise.resolve([]);
+    var server = LIVE ? AUTH.rpc(CFG.searchFn || "search_archive", { q: q }).catch(function () { return []; }) : Promise.resolve([]);
     server.then(function (paths) {
       if (seq !== qSeq) return;
       var hit = {};
-      (paths || []).forEach(function (p) { hit[typeof p === "string" ? p : p.search_archive] = 1; });
+      (paths || []).forEach(function (p) { hit[typeof p === "string" ? p : p[CFG.searchFn || "search_archive"]] = 1; });
       list = all.filter(function (it) { return hit[it.path] || localMatch(it, q); });
       $("q-info").textContent = list.length ? "נמצאו " + list.length : "";
       $("q-info").hidden = !list.length;
@@ -152,7 +152,7 @@
     var it = list[cur], btn = $("rm-send");
     btn.disabled = true; $("rm-err").hidden = true;
     AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal" }).then(function (headers) {
-      return fetch(base + "/rest/v1/removal_requests", {
+      return fetch(base + "/rest/v1/" + (CFG.removalsTable || "removal_requests"), {
         method: "POST", headers: headers,
         body: JSON.stringify({ path: it.path, reason: $("rm-reason").value.trim() || null, contact: $("rm-contact").value.trim() || null })
       });
