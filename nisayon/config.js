@@ -2,8 +2,8 @@
 // כל מי שנכנס עם Google רואה. רק איתן מעלה.
 window.ARCHIVE_CONFIG = {
   siteName: "נסיון",
-  heroImage: "hero.jpg",
-  heroAlt: "איור של גבעות בשקיעה",
+  heroImage: "gazelle.jpg",
+  heroAlt: "צבי בין עצי שקדיה פורחים",
 
   supabaseUrl: "https://wzfputbppvmymtsaufkk.supabase.co",
   supabaseAnonKey: "sb_publishable_Paj1aphSeRXl9szKDjROaw_npY1yHth",
