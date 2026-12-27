@@ -318,7 +318,7 @@
 
   function info(list) {
     return {
-      site: CFG.siteName, status: "approved", submitted_at: new Date().toISOString(), consent_at: consentAt,
+      site: CFG.siteName, status: "approved", submitted_at: new Date().toISOString(), consent_at: consentAt, consent_text: $("consent-text").textContent.trim(),
       name: $("who").value.trim(), note: $("note").value.trim(), voice: voice ? sendState.folder + "/voice" + voiceExt() : null,
       user_agent: navigator.userAgent,
       files: list.map(function (it, i) {
