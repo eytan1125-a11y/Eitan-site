@@ -90,3 +90,10 @@ select{padding:0 10px;border:2px solid var(--orange)}
 #chat-preview{display:flex;flex-direction:column;gap:14px}
 .chat-summary{font-size:17px;font-weight:700;color:var(--green)}
 #chat-box{max-height:320px;overflow:auto}
+
+#consent{display:flex;flex-direction:column;gap:6px}
+.btn-consent{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:56px;border:2px solid var(--green);border-radius:16px;background:#fff;color:var(--green);font-family:inherit;font-size:20px;font-weight:700;cursor:pointer}
+.btn-consent .tick{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border:2px solid var(--green);border-radius:7px;font-size:18px;line-height:1}
+.btn-consent[aria-pressed=true]{background:var(--mint)}
+.btn-consent[aria-pressed=true] .tick{background:var(--green);color:#fff}
+.btn-consent[aria-pressed=true] .tick::before{content:"✓"}

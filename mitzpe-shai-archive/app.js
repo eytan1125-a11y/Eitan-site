@@ -12,6 +12,7 @@
   var shared = { month: "", year: "" };
   var split = false;
   var voice = null;      // Blob
+  var consentAt = null;  // מתי אישרו שימוש. כל בחירה חדשה דורשת אישור מחדש
   var sendState = null;  // { folder, uploaded:Set }
 
   // ---------- התחלה ----------
@@ -32,6 +33,7 @@
   $("clear").onclick = function () { reset(false); };
   $("dates-split").onclick = function () { split = true; renderDates(); };
   $("send").onclick = send;
+  $("consent-btn").onclick = function () { setConsent(!consentAt); };
   $("retry").onclick = function () { $("send-fail").hidden = true; upload(); };
   $("more").onclick = function () { reset(true); show("screen-upload"); };
   $("who").oninput = function () { $("who-err").hidden = true; };
@@ -43,6 +45,7 @@
     $("pick-err").hidden = true;
     Promise.all(files.map(readItem)).then(function (newItems) {
       items = items.concat(newItems);
+      setConsent(false);
       render();
     });
   }
@@ -172,8 +175,15 @@
     return d;
   }
 
+  function setConsent(on) {
+    consentAt = on ? new Date().toISOString() : null;
+    $("consent-btn").setAttribute("aria-pressed", String(on));
+    $("consent-err").hidden = true;
+  }
+
   function render() {
     var has = items.length > 0;
+    $("consent").hidden = !has;
     document.body.classList.toggle("has-files", has);
     $("intro").hidden = has; $("small-title").hidden = !has;
     $("pick").hidden = has; $("chosen").hidden = !has; $("chat-open").hidden = has;
@@ -245,6 +255,7 @@
   function reset(keepName) {
     items.forEach(function (x) { URL.revokeObjectURL(x.url); });
     items = []; shared = { month: "", year: "" }; split = false; sendState = null;
+    setConsent(false);
     if (keepName) { voice = null; $("note").value = ""; setVoice("idle"); }
     render();
   }
@@ -289,6 +300,7 @@
     if (!items.length) { $("pick-err").hidden = false; return; }
     var name = $("who").value.trim();
     if (!name) { $("who-err").hidden = false; $("who").focus(); return; }
+    if (!consentAt) { $("consent-err").hidden = false; $("consent-btn").focus(); return; }
     try { localStorage.setItem("archive-name", name); } catch (e) {}
     if (rec && rec.state === "recording") { $("voice-rec").click(); setTimeout(send, 300); return; }
     var stamp = localIso(new Date()).replace(/[:T]/g, "-");
@@ -306,7 +318,7 @@
 
   function info(list) {
     return {
-      site: CFG.siteName, status: "approved", submitted_at: new Date().toISOString(),
+      site: CFG.siteName, status: "approved", submitted_at: new Date().toISOString(), consent_at: consentAt,
       name: $("who").value.trim(), note: $("note").value.trim(), voice: voice ? sendState.folder + "/voice" + voiceExt() : null,
       user_agent: navigator.userAgent,
       files: list.map(function (it, i) {
