@@ -97,11 +97,14 @@
 
       <div class="bottom">
         <div id="consent" hidden>
-          <button type="button" id="consent-btn" class="btn-consent" aria-pressed="false" aria-describedby="consent-text">
+          <button type="button" id="consent-btn" class="btn-consent" aria-pressed="false" aria-describedby="consent-line">
             <span class="tick" aria-hidden="true"></span><span>אני מאשר/ת שימוש</span>
           </button>
+          <div id="consent-line" class="consent-line">בלחיצה אני מסכים/ה ל<button type="button" id="terms-btn" class="terms-link" aria-expanded="false" aria-controls="terms">תנאי השימוש</button></div>
+          <div id="terms" class="terms" hidden>
           <div id="consent-text" class="consent-text">אני מצהיר/ה שהקבצים שבחרתי הם שלי או שיש לי רשות מבעל הזכויות לשתף אותם, ושהמצולמים בהם הסכימו להצגתם בארכיון, ובקטינים הוריהם הסכימו. אני נותן/ת למנהל ארכיון מצפה שי רישיון לא ייחודי, ללא תמורה וללא הגבלת זמן, לשמור את הקבצים, להקטין אותם ולהציג אותם למי שמורשה להיכנס לארכיון. זכויות היוצרים נשארות אצל בעליהן, ואפשר לבקש הסרה בכל עת.</div>
-          <a class="consent-more" href="privacy.html" target="_blank" rel="noopener">פרטיות ותנאי שימוש</a>
+          <a class="consent-more" href="privacy.html" target="_blank" rel="noopener">עוד על פרטיות בארכיון</a>
+          </div>
           <div id="consent-err" class="err center" hidden>לפני השליחה צריך ללחוץ על "אני מאשר/ת שימוש"</div>
         </div>
         <button type="button" id="send" class="btn-main">שליחה לארכיון</button>

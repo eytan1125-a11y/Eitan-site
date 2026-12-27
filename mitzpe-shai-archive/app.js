@@ -33,6 +33,10 @@
   $("clear").onclick = function () { reset(false); };
   $("dates-split").onclick = function () { split = true; renderDates(); };
   $("send").onclick = send;
+  $("terms-btn").onclick = function () {
+    $("terms").hidden = !$("terms").hidden;
+    $("terms-btn").setAttribute("aria-expanded", String(!$("terms").hidden));
+  };
   $("consent-btn").onclick = function () { setConsent(!consentAt); };
   $("retry").onclick = function () { $("send-fail").hidden = true; upload(); };
   $("more").onclick = function () { reset(true); show("screen-upload"); };

@@ -99,3 +99,6 @@ select{padding:0 10px;border:2px solid var(--orange)}
 .btn-consent[aria-pressed=true] .tick::before{content:"✓"}
 .consent-text{font-size:15px;line-height:1.45;color:var(--muted)}
 .consent-more{align-self:flex-start;padding:6px 0;font-size:15px;font-weight:600;color:var(--green)}
+.consent-line{text-align:center;font-size:16px;color:var(--muted)}
+.terms-link{min-height:44px;padding:0;border:0;background:none;color:#0B57D0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.terms{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:var(--mint)}
