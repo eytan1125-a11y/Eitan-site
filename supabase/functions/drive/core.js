@@ -7,7 +7,7 @@ const G_API = "https://www.googleapis.com/drive/v3";
 const G_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const PATH = /^inbox\/[\w-]{1,80}\/[\w-]{1,40}\.[a-z0-9]{1,5}$/i;
-const MAX_FILE = 300 * 1024 * 1024;
+const MAX_FILE = 100 * 1024 * 1024;
 const KEEP_FREE = 1024 ** 3; // תמיד משאירים 1GB פנוי, כי Gmail חולק את אותו מקום
 const CHUNK = 8 * 1024 * 1024; // סרטון נשלח בחתיכות, כי לפונקציה יש מגבלת זמן
 const HOUR3 = 3 * 3600;

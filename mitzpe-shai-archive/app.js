@@ -60,7 +60,9 @@
     var isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp)$/i.test(file.name);
     var isDoc = !isVideo && !/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name);
     var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, isDoc: isDoc, date: null, source: "none",
-               hint: null, tooBig: (isVideo || isDoc) && file.size > MAX_MB * 1024 * 1024, month: "", year: "" };
+               hint: null, tooBig: isDoc && file.size > MAX_MB * 1024 * 1024,
+               big: isVideo && file.size > MAX_MB * 1024 * 1024, // יוקטן לפני השליחה
+               month: "", year: "" };
     // במסמכים אין תאריך צילום. רק שם קובץ, ואחרת שואלים.
     return (isDoc ? Promise.resolve(nameDate(file.name)) : findDate(file, isVideo)).then(function (d) {
       if (d && d.date) { it.date = d.date; it.source = d.source; }
@@ -205,6 +207,9 @@
     $("too-big").hidden = !big.length;
     if (big.length) $("too-big").textContent = (big.length === 1 ? "קובץ אחד גדול מדי" : big.length + " קבצים גדולים מדי") +
       " (עד " + MAX_MB + "MB לקובץ). הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.";
+    var vids = items.filter(function (x) { return x.big && !x.tooBig; }).length;
+    $("will-shrink").hidden = !vids;
+    $("will-shrink").textContent = (vids === 1 ? "סרטון אחד גדול מ-" : vids + " סרטונים גדולים מ-") + MAX_MB + "MB. נוריד קצת מהאיכות בטלפון לפני השליחה. זה יכול לקחת כמה דקות.";
     renderDates();
   }
 
@@ -318,7 +323,7 @@
   function sendable() { return items.filter(function (x) { return !x.tooBig; }); }
 
   function fileKey(it, i) {
-    var ext = it.upload && it.upload !== it.file ? "jpg" : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : it.isDoc ? "bin" : "jpg"])[1].toLowerCase();
+    var ext = it.upload && it.upload !== it.file ? (it.isVideo ? "mp4" : "jpg") : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : it.isDoc ? "bin" : "jpg"])[1].toLowerCase();
     return sendState.folder + "/" + String(i + 1).padStart(3, "0") + "." + ext;
   }
 
@@ -350,12 +355,18 @@
     var list = sendable();
     // מקטינים כל תמונה לעד 1.5MB לפני השליחה. התאריך כבר נקרא מהמקור ונשמר בנפרד.
     list.reduce(function (p, it) { return p.then(function () { return prepare(it); }); }, Promise.resolve())
-      .then(function () { uploadPrepared(list); });
+      .then(function () {
+        list = sendable(); // סרטון שלא הצלחנו להקטין יורד מהרשימה
+        if (list.length) return uploadPrepared(list);
+        window.onbeforeunload = null;
+        render(); show("screen-upload");
+      });
   }
 
   var MAX_IMAGE_BYTES = (CFG.maxImageMB || 1.5) * 1024 * 1024;
   function prepare(it) {
     if (it.upload) return Promise.resolve();
+    if (it.big && !DEMO) return shrinkBig(it);
     if (it.isVideo || it.isDoc || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.file; return Promise.resolve(); }
     return createImageBitmap(it.file, { imageOrientation: "from-image" }).then(function (bmp) {
       var sides = [2560, 2048, 1600, 1280], qs = [0.85, 0.75, 0.65];
@@ -377,10 +388,20 @@
     }).catch(function () { it.upload = it.file; });
   }
 
+  function shrinkBig(it) {
+    var lock = null, say = function (p) { $("sending-text").textContent = "מקטינים את הסרטון… " + Math.round(p * 100) + "%"; $("bar-fill").style.width = Math.round(p * 100) + "%"; };
+    say(0);
+    // שהמסך לא ייכבה באמצע, כי אז הטלפון עוצר את ההקטנה
+    var awake = navigator.wakeLock ? navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () {}) : Promise.resolve();
+    return awake.then(function () { return window.shrinkVideo(it.file, MAX_MB * 1024 * 1024, say); })
+      .then(function (blob) { it.upload = blob; }, function (e) { console.warn("shrink", e); it.tooBig = true; })
+      .then(function () { if (lock) lock.release(); $("bar-fill").style.width = "0"; });
+  }
+
   function uploadPrepared(list) {
     var jobs = list.map(function (it, i) {
       var shrunk = it.upload !== it.file;
-      return { key: fileKey(it, i), body: it.upload, type: shrunk ? "image/jpeg" : (it.file.type || "application/octet-stream") };
+      return { key: fileKey(it, i), body: it.upload, type: shrunk ? it.upload.type || "image/jpeg" : (it.file.type || "application/octet-stream") };
     });
     if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
     jobs.push({ key: sendState.folder + "/info.json", body: new Blob([JSON.stringify(info(list), null, 2)], { type: "application/json" }), type: "application/json" });
@@ -459,6 +480,12 @@
     return STORE.put(job.key, job.body, job.type, onProgress);
   }
 
+  function leftOut() {
+    var big = items.filter(function (x) { return x.tooBig; });
+    if (!big.length) return "";
+    return " " + (big.length === 1 ? "קובץ אחד היה גדול מדי ולא נשלח" : big.length + " קבצים היו גדולים מדי ולא נשלחו") + ". אל תמחקו אותם מהטלפון.";
+  }
+
   function finished(n) {
     window.onbeforeunload = null;
     if (DEMO) {
@@ -466,7 +493,7 @@
       $("done-text").textContent = "התמונות לא נשלחו ולא נשמרו בארכיון. הן נשארו רק בטלפון שלך, אל תמחקו אותן.";
     } else {
       $("done-title").textContent = "הגיע, תודה!";
-      $("done-text").textContent = "קיבלנו " + countText(sendable()) + ".";
+      $("done-text").textContent = "קיבלנו " + countText(sendable()) + "." + leftOut();
     }
     show("screen-done");
   }
