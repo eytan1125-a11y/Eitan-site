@@ -1,0 +1,23 @@
+.admin .body{gap:16px}
+.card{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:16px;background:var(--mint)}
+.card h2{margin:0;font-size:21px;color:var(--green)}
+.card .sub{margin:0;font-size:16px}
+.card textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:inherit;font-size:16px;background:#fff}
+.card input[type=text]{height:46px;font-size:16px}
+.ok-msg{font-size:17px;font-weight:700;color:var(--green)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.empty-note{font-size:16px;color:var(--muted)}
+.item{background:#fff;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.item-head{font-size:17px;font-weight:700}
+.item-sub{font-size:15px;color:var(--muted);word-break:break-word}
+.item img{max-width:100%;max-height:220px;border-radius:10px;align-self:flex-start}
+.item .chat{max-height:300px;overflow:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn-s{min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--green);background:#fff;color:var(--green);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.btn-s.solid{background:var(--green);color:#fff}
+.btn-s:disabled{opacity:.5}
+.members{display:flex;flex-direction:column;max-height:420px;overflow:auto;background:#fff;border-radius:12px}
+.member{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--pale);font-size:16px}
+.member .em{flex:1;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.member .tag{font-size:13px;font-weight:700;color:var(--orange-text)}
+.member button{border:0;background:none;color:var(--orange-text);font-family:inherit;font-size:15px;text-decoration:underline;cursor:pointer;min-height:36px}

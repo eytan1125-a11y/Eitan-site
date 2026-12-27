@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארכיון מצפה שי</title>
+<meta name="description" content="לחצו כדי להוסיף תמונות לארכיון">
+<meta property="og:title" content="ארכיון מצפה שי">
+<meta property="og:description" content="לחצו כדי להוסיף תמונות לארכיון">
+<meta property="og:image" content="https://mitzpe-shai-archive.vercel.app/hill.jpg">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="auth.css">
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="auth.js"></script>
+<script src="store.js"></script>
+<script src="whatsapp.js"></script>
+<script src="app.js" defer></script>
+<script src="chat-import.js" defer></script>
+</head>
+<body>
+<main class="phone">
+
+  <!-- מסך 1: בחירה ושליחה -->
+  <section id="screen-upload" class="screen">
+  <nav class="tabs" aria-label="ניווט">
+    <span class="tab on" aria-current="page">הוספת תמונות</span>
+    <a class="tab" href="archive/">לצפייה בארכיון</a>
+  </nav>
+
+    <img class="hero" data-hero alt="">
+    <div class="demo-banner" id="demo-banner" hidden>גרסת הדגמה: התמונות עוד לא נשמרות</div>
+    <div class="body">
+
+      <div id="intro">
+        <div class="kicker" data-site-name></div>
+        <h1 class="title">גם היום הוא היסטוריה</h1>
+        <p class="sub">תמונות מפעם וגם מהיום. בעוד 20 שנה יחפשו אותן.</p>
+      </div>
+      <h1 id="small-title" class="small-title" data-site-name hidden></h1>
+
+      <input type="file" id="file-input" accept="image/*,video/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx" multiple hidden>
+      <button type="button" id="pick" class="pick">
+        <svg aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="#1F4D45" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="38" height="30" rx="5"/><path d="M5 33l11-11 9 9 6-6 12 11"/><circle cx="32" cy="18" r="3"/></svg>
+        <span class="pick-main">בחירת תמונות וסרטונים</span>
+        <span class="pick-sub">אפשר לבחור הרבה ביחד. גם מסמכים (PDF, Word)</span>
+      </button>
+      <button type="button" id="chat-open" class="chat-open">
+        <span class="chat-open-main">ייבוא צ'אט מוואטסאפ</span>
+        <span class="chat-open-sub">שיחות מהקבוצות של היישוב, עם תאריכים ושמות</span>
+      </button>
+
+      <div id="chosen" hidden>
+        <div id="thumbs" class="thumbs"></div>
+        <div class="row-between">
+          <span id="count" class="count"></span>
+          <button type="button" id="clear" class="link">בחירה מחדש</button>
+        </div>
+        <div id="too-big" class="warn" hidden></div>
+      </div>
+
+      <div id="dates" class="field" hidden>
+        <div id="dates-q" class="date-q"></div>
+        <div id="dates-shared" class="date-row"></div>
+        <button type="button" id="dates-split" class="link" hidden>לכל תמונה תאריך אחר</button>
+        <div id="dates-each" class="date-list"></div>
+      </div>
+
+      <div class="field">
+        <label for="who" class="label">איך קוראים לך?</label>
+        <input id="who" type="text" autocomplete="name" placeholder="שם פרטי ומשפחה">
+        <div id="who-err" class="err" hidden>רק השם, כדי שנדע ממי זה הגיע</div>
+      </div>
+
+      <div class="field">
+        <label for="note" class="label">מי בתמונות ומה קורה שם?</label>
+        <div id="voice-idle" class="two">
+          <button type="button" id="rec" class="btn-outline">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>
+            <span>לספר בקול</span>
+          </button>
+          <input id="note" type="text" placeholder="או לכתוב כאן">
+        </div>
+        <button type="button" id="voice-rec" class="btn-recording" hidden>
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v3"/></svg>
+          <span>מקליט <span id="rec-time">0:00</span>. לחצו לסיום</span>
+        </button>
+        <div id="voice-done" class="recorded" hidden>
+          <span>ההקלטה נשמרה</span>
+          <button type="button" id="again" class="link">להקליט שוב</button>
+        </div>
+        <div id="voice-err" class="err" hidden>לא הצלחנו להפעיל את המיקרופון. אפשר לכתוב במקום.</div>
+      </div>
+
+      <div class="bottom">
+        <div id="consent" hidden>
+          <button type="button" id="consent-btn" class="btn-consent" aria-pressed="false" aria-describedby="consent-line">
+            <span class="tick" aria-hidden="true"></span><span>אני מאשר/ת שימוש</span>
+          </button>
+          <div id="consent-line" class="consent-line">בלחיצה אני מסכים/ה ל<button type="button" id="terms-btn" class="terms-link" aria-expanded="false" aria-controls="terms">תנאי השימוש</button></div>
+          <div id="terms" class="terms" hidden>
+          <div id="consent-text" class="consent-text">אני מצהיר/ה שהקבצים שבחרתי הם שלי או שיש לי רשות מבעל הזכויות לשתף אותם, ושהמצולמים בהם הסכימו להצגתם בארכיון, ובקטינים הוריהם הסכימו. אני נותן/ת למנהל ארכיון מצפה שי רישיון לא ייחודי, ללא תמורה וללא הגבלת זמן, לשמור את הקבצים, להקטין אותם ולהציג אותם למי שמורשה להיכנס לארכיון. זכויות היוצרים נשארות אצל בעליהן, ואפשר לבקש הסרה בכל עת.</div>
+          <a class="consent-more" href="privacy.html" target="_blank" rel="noopener">עוד על פרטיות בארכיון</a>
+          </div>
+          <div id="consent-err" class="err center" hidden>לפני השליחה צריך ללחוץ על "אני מאשר/ת שימוש"</div>
+        </div>
+        <button type="button" id="send" class="btn-main">שליחה לארכיון</button>
+        <div id="pick-err" class="err center" hidden>קודם בוחרים תמונות או סרטונים</div>
+        <div class="fine">מה שנשלח מופיע מיד בארכיון, ורק אנשי היישוב שברשימה רואים אותו.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ייבוא צ'אט וואטסאפ -->
+  <section id="screen-chat" class="screen" hidden>
+    <nav class="tabs" aria-label="ניווט">
+      <a class="tab" href="./">הוספת תמונות</a>
+      <a class="tab" href="archive/">לצפייה בארכיון</a>
+    </nav>
+    <div class="body">
+      <h1 class="title">ייבוא צ'אט מוואטסאפ</h1>
+      <ol class="how">
+        <li>בוואטסאפ פותחים את הקבוצה או השיחה.</li>
+        <li>לוחצים על השם שלה למעלה (באייפון) או על ⋮ ואז "עוד" (באנדרואיד).</li>
+        <li>בוחרים "ייצוא צ'אט", ואז "בלי מדיה".</li>
+        <li>שומרים את הקובץ בטלפון ("שמירה בקבצים"), וחוזרים לכאן.</li>
+      </ol>
+      <input type="file" id="chat-input" accept=".txt,.zip,text/plain,application/zip" hidden>
+      <button type="button" id="chat-pick" class="btn-main">בחירת הקובץ ששמרתי</button>
+      <div id="chat-err" class="err" hidden></div>
+
+      <div id="chat-preview" hidden>
+        <div id="chat-summary" class="chat-summary"></div>
+        <div id="chat-box"></div>
+        <div class="field">
+          <label for="chat-title" class="label">איך לקרוא לצ'אט הזה?</label>
+          <input id="chat-title" type="text" maxlength="200">
+        </div>
+        <div class="field">
+          <label for="chat-note" class="label">משהו להוסיף? (לא חובה)</label>
+          <input id="chat-note" type="text" maxlength="2000" placeholder="למשל: הקבוצה של הוועד בשנה הראשונה">
+        </div>
+        <div class="fine">מספרי טלפון הוסתרו. איתן יעבור על הצ'אט לפני שהוא מופיע בארכיון.</div>
+        <button type="button" id="chat-send" class="btn-main">שליחה לארכיון</button>
+      </div>
+      <button type="button" id="chat-back" class="link">חזרה</button>
+    </div>
+  </section>
+
+  <!-- מסך 2: שולח -->
+  <section id="screen-sending" class="screen dark" hidden>
+    <div class="center-block">
+      <h1 class="title light">שולח…</h1>
+      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+      <div id="sending-text" class="sending-text"></div>
+      <div class="sending-note">לא לסגור את הדף עד שזה נגמר</div>
+      <div id="send-fail" hidden>
+        <div class="sending-text">משהו נתקע. מה שכבר נשלח נשמר.</div>
+        <button type="button" id="retry" class="btn-white">להמשיך מאיפה שעצרנו</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- מסך 3: תודה -->
+  <section id="screen-done" class="screen dark" hidden>
+    <div class="center-block">
+      <svg aria-hidden="true" width="92" height="92" viewBox="0 0 92 92" fill="none"><circle cx="46" cy="46" r="46" fill="#F3C877"/><path d="M27 47l13 13 26-27" stroke="#1F4D45" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h1 id="done-title" class="title light big">הגיע, תודה!</h1>
+      <p id="done-text" class="done-text"></p>
+      <button type="button" id="more" class="btn-white">יש לי עוד תמונות</button>
+      <a href="archive/" class="btn-outline-light">לצפייה בארכיון</a>
+    </div>
+    <div class="done-bottom">
+      <div class="today-q">ככה זה התחיל. ומה קורה היום?</div>
+      <div class="today-sub">צלמו רגע אחד מהיום ושלחו. בעוד 20 שנה יחפשו בדיוק אותו.</div>
+      <img class="done-img" data-hero alt="">
+    </div>
+  </section>
+
+</main>
+</body>
+</html>
