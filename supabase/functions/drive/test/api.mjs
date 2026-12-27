@@ -10,7 +10,7 @@ r=await c('callback?code=x&state=bad'); assert.match(r[2].headers.get('location'
 r=await c('callback?code=x&state='+u.searchParams.get('state')); assert.match(r[2].headers.get('location'),/drive=ok/); assert.equal(S.conn.folder_id,'folder1');
 assert.equal((await c('status'))[1].connected,true); assert.equal((await c('status'))[1].used,undefined);
 for(const p of ['x/../a.jpg','inbox/a/../../b.jpg','archive/a/b.jpg'])assert.equal((await c('start',{path:p,size:5}))[0],400);
-assert.equal((await c('start',{path:P,size:301*2**20}))[0],413);
+assert.equal((await c('start',{path:P,size:101*2**20}))[0],413);
 r=(await c('start',{path:P,size:5,type:'audio/webm;codecs=opus'}))[1];
 assert.equal((await c('finish',{path:P}))[0],409);                       // לא הועלה
 assert.equal((await c('finish',{path:P},'admin@x.co'))[0],404);          // לא שלו
