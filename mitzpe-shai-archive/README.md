@@ -47,6 +47,6 @@
 - **הרשאה**: `drive.file` בלבד. האתר רואה רק קבצים שהוא עצמו יצר, לא את שאר הדרייב.
 - **כשדרייב לא מחובר או כמעט מלא** (פחות מ-1GB פנוי): שומרים במחסן של Supabase, עד 50MB לקובץ. בדרייב עד 100MB. סרטון גדול יותר מוקטן בטלפון לפני השליחה (`shrink-video.js`, WebCodecs דרך mediabunny); אם הטלפון לא יודע או שהסרטון ארוך מדי, הוא לא נשלח ומופיעה הודעה. מסמך גדול מדי לא נשלח.
 - **חיבור**: `/admin` ← "חיבור לדרייב שלי". שם גם מעתיקים את הקבצים הקיימים; המקור לא נמחק.
-- **הגדרה חד-פעמית**: `supabase/drive-setup.sql`; ב-Google Cloud להפעיל Google Drive API ולהוסיף ל-OAuth client את הכתובת `https://wzfputbppvmymtsaufkk.supabase.co/functions/v1/drive/callback`; ב-Supabase הסודות `GOOGLE_DRIVE_CLIENT_ID` ו-`GOOGLE_DRIVE_CLIENT_SECRET`. הפונקציה נפרסת עם `verify_jwt = false` כי היא בודקת הרשאות בעצמה.
+- **הגדרה חד-פעמית**: `supabase/drive-setup.sql`; ב-Google Cloud להפעיל Google Drive API ולהוסיף ל-OAuth client את הכתובת `https://wzfputbppvmymtsaufkk.supabase.co/functions/v1/drive/callback`; ב-Supabase הסוד `GOOGLE_DRIVE_CLIENT_SECRET` (המזהה עצמו ציבורי וכתוב ב-`index.ts`). הפונקציה נפרסת עם `verify_jwt = false` כי היא בודקת הרשאות בעצמה.
 - **בדיקות**: `node supabase/functions/drive/test/api.mjs` (מול Google ו-Supabase מדומים).
 - "נסיון" לא מחובר לדרייב (אין `driveFn` ב-`nisayon/config.js`).

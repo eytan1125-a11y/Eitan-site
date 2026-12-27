@@ -206,7 +206,7 @@
     var big = items.filter(function (x) { return x.tooBig; });
     $("too-big").hidden = !big.length;
     if (big.length) $("too-big").textContent = (big.length === 1 ? "קובץ אחד גדול מדי" : big.length + " קבצים גדולים מדי") +
-      " (עד " + MAX_MB + "MB לקובץ). הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.";
+      " (עד " + MAX_MB + "MB לקובץ). " + (big.length === 1 ? "הוא לא יישלח בינתיים, אל תמחקו אותו מהטלפון." : "הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.");
     var vids = items.filter(function (x) { return x.big && !x.tooBig; }).length;
     $("will-shrink").hidden = !vids;
     $("will-shrink").textContent = (vids === 1 ? "סרטון אחד גדול מ-" : vids + " סרטונים גדולים מ-") + MAX_MB + "MB. נוריד קצת מהאיכות בטלפון לפני השליחה. זה יכול לקחת כמה דקות.";
@@ -483,7 +483,7 @@
   function leftOut() {
     var big = items.filter(function (x) { return x.tooBig; });
     if (!big.length) return "";
-    return " " + (big.length === 1 ? "קובץ אחד היה גדול מדי ולא נשלח" : big.length + " קבצים היו גדולים מדי ולא נשלחו") + ". אל תמחקו אותם מהטלפון.";
+    return " " + (big.length === 1 ? "קובץ אחד היה גדול מדי ולא נשלח" : big.length + " קבצים היו גדולים מדי ולא נשלחו") + ". " + (big.length === 1 ? "אל תמחקו אותו מהטלפון." : "אל תמחקו אותם מהטלפון.");
   }
 
   function finished(n) {
