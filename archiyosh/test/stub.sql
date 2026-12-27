@@ -1,0 +1,13 @@
+create role anon; create role authenticated; create role service_role bypassrls;
+create schema auth; create schema storage; create schema extensions;
+create extension pgcrypto schema extensions;
+grant usage on schema auth, storage, public to anon, authenticated, service_role;
+create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
+create function auth.uid() returns uuid language sql stable as $$ select '00000000-0000-0000-0000-000000000001'::uuid where auth.jwt() is not null $$;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id bigint generated always as identity, bucket_id text, name text, metadata jsonb default '{"size":10}', created_at timestamptz default now());
+alter table storage.objects enable row level security;
+grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
+create function storage.foldername(n text) returns text[] language sql immutable as $$ select (string_to_array(n, '/'))[1:array_length(string_to_array(n, '/'), 1) - 1] $$;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;

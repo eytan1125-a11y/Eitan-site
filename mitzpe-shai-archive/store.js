@@ -20,7 +20,7 @@
   S.hasDrive = !!fn;
   S.status = function () {
     if (!fn || !AUTH.live) return Promise.resolve({ connected: false });
-    return st || (st = S.drive("status").catch(function () { st = null; return { connected: false }; }));
+    return st || (st = S.drive("status" + (CFG.site ? "?site=" + CFG.site : "")).catch(function () { st = null; return { connected: false }; }));
   };
   S.maxFileMB = function () {
     return S.status().then(function (s) { return s.connected && s.maxFileMB || CFG.maxFileMB || 50; });

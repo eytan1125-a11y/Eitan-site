@@ -6,7 +6,8 @@
   var LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase);
   var A = window.ArchiveAuth = { live: LIVE, client: null, me: null };
   var base = (CFG.supabaseUrl || "").replace(/\/$/, "");
-  var heroSrc = "/" + (CFG.heroImage || "hill.jpg");
+  var root = CFG.root || ""; // אתר של יישוב יושב בתוך תיקייה: /<יישוב>
+  var heroSrc = root + "/" + (CFG.heroImage || "hill.jpg");
 
   if (!LIVE) {
     A.ready = Promise.resolve({ demo: true, member: true, admin: false });
@@ -50,14 +51,14 @@
   A.ready = new Promise(function (resolve) {
     dom.then(function () { return client.auth.getSession(); }).then(function (r) {
       if (!r.data.session) { showLogin(urlErr ? "הכניסה לא הצליחה. נסו שוב." : ""); return; }
-      return A.rpc(CFG.whoamiFn || "whoami").then(function (me) {
+      return A.rpc(CFG.whoamiFn || "whoami", CFG.site && { p_site: CFG.site }).then(function (me) {
         A.me = me;
         if (!me || !me.member) { showNotListed(me && me.email); return; }
         if (/access_token=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
         // אתר תצוגה: רק המנהל מעלה, וכל השאר עוברים ישר לצפייה
         if (CFG.adminUploadsOnly && !me.admin) {
           document.body.classList.add("view-only");
-          if (!/^\/(archive|admin)/.test(location.pathname)) { location.replace("/archive/"); return; }
+          if (!/^\/(archive|admin)/.test(location.pathname.slice(root.length))) { location.replace(root + "/archive/"); return; }
         }
         userBar(me);
         resolve(me);
@@ -126,8 +127,8 @@
   function userBar(me) {
     var bar = document.createElement("div"); bar.className = "userbar";
     var who = document.createElement("span"); who.textContent = me.email; bar.appendChild(who);
-    if (me.admin && !/\/admin/.test(location.pathname)) {
-      var a = document.createElement("a"); a.href = "/admin"; a.textContent = "ניהול"; bar.appendChild(a);
+    if (me.admin && !CFG.central && !/\/admin/.test(location.pathname)) {
+      var a = document.createElement("a"); a.href = root + "/admin"; a.textContent = "ניהול"; bar.appendChild(a);
     }
     var out = document.createElement("button"); out.type = "button"; out.textContent = "יציאה"; out.onclick = A.signOut; bar.appendChild(out);
     var main = document.querySelector("main") || document.body;

@@ -29,5 +29,14 @@ for(const t of [bd+'.AAAA',bd,'x.y',Buffer.from('{"i":"zz","t":"a/b","s":1,"e":9
 S.items.push({path:'inbox/old/1.jpg',status:'approved'}); assert.equal((await c('start',{path:'inbox/old/1.jpg',size:5}))[0],409); // חטיפת קובץ קיים
 S.storage.set('inbox/old/1.jpg',{b:Buffer.from('legacy'),t:'image/jpeg'}); assert.equal((await c('migrate',{}))[0],403);
 assert.deepEqual((await c('migrate',{},'admin@x.co'))[1],{left:0}); l=(await c('sign',{paths:['inbox/old/1.jpg']}))[1].urls['inbox/old/1.jpg']; assert.equal(await(await fetch(l)).text(),'legacy'); assert.equal(S.storage.size,1);
+// יישובים: כל אחד רק אצלו, ולכל אחד תיקייה משלו
+const A='inbox/alef__s_1/001.jpg',Z='inbox/bet__s_1/001.jpg',up=async(p,w)=>{const x=await c('start',{path:p,size:2,type:'image/jpeg'},w);if(x[0]!==200)return x[0];await fetch(x[1].url,{method:'PUT',body:'hi'});return(await c('finish',{path:p},w))[0]};
+assert.equal((await c('status?site=alef',0,'ana@x.co'))[1].connected,true); assert.equal((await c('status?site=bet',0,'ana@x.co'))[0],403); assert.equal((await c('status',0,'ana@x.co'))[0],403); assert.equal((await c('status?site=a%26b',0,'ana@x.co'))[0],400);
+assert.equal(await up(A,'ana@x.co'),200); assert.equal(await up(Z,'ana@x.co'),403); assert.equal(await up('inbox/s_9/001.jpg','ana@x.co'),403); assert.equal(await up(A,'dana@x.co'),403); assert.equal(await up(Z,'ben@x.co'),200);
+assert.equal(await up('inbox/alef__s_2/001.jpg','ana@x.co'),200); const par=p=>S.sess.get(S.files.find(f=>f.path===p).drive_id).parents[0];
+assert.equal(par(P),'folder1'); assert.equal(par(A),'folder2'); assert.equal(par(Z),'folder3'); assert.equal(par('inbox/alef__s_2/001.jpg'),'folder2');
+S.siteItems.push({path:A},{path:Z}); assert.deepEqual(Object.keys((await c('sign',{paths:[P,A,Z]},'ana@x.co'))[1].urls),[A]); assert.deepEqual((await c('sign',{paths:[A,Z]}))[1].urls,{});
+S.siteItems.push({path:'inbox/alef__old/1.jpg'}); assert.equal((await c('start',{path:'inbox/alef__old/1.jpg',size:2},'ana@x.co'))[0],409);
+S.storage.set('inbox/alef__old/1.jpg',{b:Buffer.from('old'),t:'image/jpeg'}); assert.deepEqual((await c('migrate',{},'admin@x.co'))[1],{left:0}); assert.equal(par('inbox/alef__old/1.jpg'),'folder2');
 S.usage=14.5*2**30; assert.equal((await c('status'))[1].reason,'full'); assert.equal((await c('start',{path:'inbox/b/1.jpg',size:5}))[0],507);
 console.log('api ok'); process.exit(0);

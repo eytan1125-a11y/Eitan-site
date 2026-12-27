@@ -7,6 +7,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var EMAIL = /[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
   var ITEMS = "/rest/v1/" + (CFG.itemsTable || "archive_items"), REMOVALS = "/rest/v1/" + (CFG.removalsTable || "removal_requests");
+  // אתר של יישוב: אותן טבלאות לכל היישובים, אז מסננים לפי היישוב
+  var SITE = CFG.site ? "&site=eq." + CFG.site : "", MEMBERS = "/rest/v1/" + (CFG.membersTable || "archive_members");
   var members = [], me = null;
 
   if (!AUTH || !AUTH.live) { $("not-admin").hidden = false; $("not-admin").textContent = "המחסן לא מחובר (גרסת הדגמה)."; return; }
@@ -41,7 +43,7 @@
   function gb(n) { return (n / 1073741824).toFixed(1) + "GB"; }
   function say(t) { $("drive-msg").textContent = t; $("drive-msg").hidden = !t; }
   function loadDrive() {
-    if (!STORE.hasDrive) return;
+    if (!STORE.hasDrive || CFG.site) return; // החיבור לדרייב אחד לכולם, ומנוהל במצפה שי
     $("drive-card").hidden = false;
     var back = new URLSearchParams(location.search).get("drive");
     if (back) { say(BACK[back] || ""); history.replaceState(null, "", location.pathname); }
@@ -80,7 +82,7 @@
     var text = $("paste").value, f = found(text), b = this;
     if (!f.length) { $("add-msg").hidden = false; $("add-msg").textContent = "לא מצאנו כתובות מייל בטקסט."; return; }
     b.disabled = true;
-    AUTH.rpc("add_members", { pasted: text }).then(function (r) {
+    (CFG.site ? AUTH.rpc("site_add_members", { p_site: CFG.site, pasted: text }) : AUTH.rpc("add_members", { pasted: text })).then(function (r) {
       var added = r.added, already = r.found - r.added;
       var t = added === 1 ? "נוספה כתובת אחת." : "נוספו " + added + " כתובות.";
       if (already) t += " " + (already === 1 ? "כתובת אחת כבר הייתה ברשימה." : already + " כבר היו ברשימה.");
@@ -93,7 +95,7 @@
 
   // ---------- רשימה ----------
   function loadMembers() {
-    api("/rest/v1/archive_members?select=email,is_admin,added_at&order=email.asc").then(function (rows) { members = rows || []; drawMembers(); });
+    api(MEMBERS + "?select=*&order=email.asc" + SITE).then(function (rows) { members = rows || []; drawMembers(); });
   }
   $("m-filter").oninput = drawMembers;
   function drawMembers() {
@@ -106,7 +108,7 @@
         var x = el("button", "", "הסרה"); x.type = "button";
         x.onclick = function () {
           if (!confirm("להסיר את " + m.email + " מהרשימה? הוא לא יוכל להיכנס לארכיון.")) return;
-          api("/rest/v1/archive_members?email=eq." + encodeURIComponent(m.email), { method: "DELETE" }).then(loadMembers);
+          api(MEMBERS + "?email=eq." + encodeURIComponent(m.email) + SITE, { method: "DELETE" }).then(loadMembers);
         };
         row.appendChild(x);
       }
@@ -117,7 +119,7 @@
   // ---------- צ'אטים שמחכים ----------
   function loadPending() {
     var box = $("pending");
-    api(ITEMS + "?select=id,path,title,name,note,date,created_at&type=eq.chat&status=eq.pending&order=created_at.asc").then(function (rows) {
+    api(ITEMS + "?select=id,path,title,name,note,date,created_at&type=eq.chat&status=eq.pending&order=created_at.asc" + SITE).then(function (rows) {
       box.innerHTML = "";
       if (!rows.length) { box.appendChild(el("div", "empty-note", "אין צ'אטים שמחכים.")); return; }
       rows.forEach(function (it) {
@@ -148,7 +150,7 @@
   // ---------- בקשות הסרה ----------
   function loadRemovals() {
     var box = $("removals");
-    api(REMOVALS + "?select=id,path,reason,contact,requested_by,created_at&status=eq.new&order=created_at.asc").then(function (rows) {
+    api(REMOVALS + "?select=id,path,reason,contact,requested_by,created_at&status=eq.new&order=created_at.asc" + SITE).then(function (rows) {
       box.innerHTML = "";
       if (!rows.length) { box.appendChild(el("div", "empty-note", "אין בקשות חדשות.")); return; }
       sign(rows.map(function (r) { return r.path; })).then(function (u) {

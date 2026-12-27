@@ -26,7 +26,7 @@
 
   function loadLive() {
     return AUTH.headers().then(function (headers) {
-      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
+      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved" + (CFG.site ? "&site=eq." + CFG.site : "") + "&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (rows) {
           var paths = [];
@@ -98,7 +98,7 @@
   function search() {
     var q = $("q").value.trim(), seq = ++qSeq;
     if (!q) { list = all; $("q-info").hidden = true; render(); return; }
-    var server = LIVE ? AUTH.rpc(CFG.searchFn || "search_archive", { q: q }).catch(function () { return []; }) : Promise.resolve([]);
+    var server = LIVE ? AUTH.rpc(CFG.searchFn || "search_archive", CFG.site ? { p_site: CFG.site, q: q } : { q: q }).catch(function () { return []; }) : Promise.resolve([]);
     server.then(function (paths) {
       if (seq !== qSeq) return;
       var hit = {};

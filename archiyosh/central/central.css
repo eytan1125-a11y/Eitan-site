@@ -1,0 +1,16 @@
+.phone.central{max-width:960px}
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.project{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:var(--mint)}
+.project-open{display:block;color:inherit;text-decoration:none}
+.project-open img{display:block;width:100%;height:150px;object-fit:cover;background:var(--pale)}
+.project-text{padding:12px 16px 4px}
+.project-name{font-family:'Secular One',sans-serif;font-size:23px;color:var(--green)}
+.project-sub{font-size:16px;color:var(--muted)}
+.project-wait{margin:4px 16px 0;font-size:16px;font-weight:700;color:var(--orange-text)}
+.project .row{padding:10px 16px 16px;margin-top:auto}
+.project a.btn-s{display:inline-flex;align-items:center;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.link-preview{font-size:15px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.central .card .sub{font-size:15px}
+.central #new{max-width:480px;width:100%}
+.central #new-open{padding:0 28px;align-self:flex-start}

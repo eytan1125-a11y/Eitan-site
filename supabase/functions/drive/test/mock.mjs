@@ -1,11 +1,13 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { makeHandler } from '../core.js';
 export const PORT=8788, B='http://localhost:'+PORT;
-export const S={conn:{id:1,refresh_token:null,folder_id:null,sign_key:'k'.repeat(64)},files:[],items:[],storage:new Map(),drive:new Map(),sess:new Map(),usage:2e9,dead:false,lost:false,log:[]};
+export const S={conn:{id:1,refresh_token:null,folder_id:null,sign_key:'k'.repeat(64)},files:[],items:[],siteItems:[],sites:{alef:{name:'ארכיון אלף',drive_folder_id:null},bet:{name:'ארכיון בית',drive_folder_id:null}},folders:0,storage:new Map(),drive:new Map(),sess:new Map(),usage:2e9,dead:false,lost:false,log:[]};
 const jwt=e=>'h.'+Buffer.from(JSON.stringify({email:e})).toString('base64url')+'.s';export{jwt};
 const who=a=>{try{return JSON.parse(Buffer.from(a.split('.')[1],'base64url')).email}catch{return null}};
 const members={'admin@x.co':1,'dana@x.co':0};
-const visible=(e,p)=>e in members&&(members[e]||S.items.some(i=>i.status==='approved'&&(i.path===p||i.voice===p)));
+const siteMembers={'ana@x.co':'alef','ben@x.co':'bet'},siteOf=p=>/^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p)?.[1];
+const inSite=(e,s)=>!!members[e]||siteMembers[e]===s;
+const visible=(e,p)=>siteOf(p)?inSite(e,siteOf(p))&&(!!members[e]||S.siteItems.some(i=>i.path===p||i.voice===p)):e in members&&(members[e]||S.items.some(i=>i.status==='approved'&&(i.path===p||i.voice===p)));
 const J=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json',...h}});
 const pending=()=>[...S.storage].filter(([k])=>!S.files.some(f=>f.path===k&&f.ready)).map(([k,v])=>({path:k,type:v.t,size:v.b.length}));
 async function gfetch(u,o={}){ // Google + service-role DB
@@ -17,22 +19,25 @@ async function gfetch(u,o={}){ // Google + service-role DB
     if(p.endsWith('/about'))return J({storageQuota:{limit:String(15*2**30),usage:String(S.usage)}});
     if(p.endsWith('/generateIds'))return J({ids:['id'+Math.random().toString(36).slice(2)]});
     if(p.startsWith('/upload')){const b=JSON.parse(o.body);S.sess.set(b.id,{...b,origin:h.get('origin'),len:+h.get('x-upload-content-length')});return new Response('{}',{headers:{location:B+'/gup/'+b.id}})}
-    if(p.endsWith('/files')&&o.method==='POST')return J({id:'folder1'});
-    const id=p.split('/').pop(),f=S.drive.get(id); if(id==='folder1')return J({id,trashed:false}); if(!f)return J({},404);
+    if(p.endsWith('/files')&&o.method==='POST')return J({id:'folder'+(++S.folders)});
+    const id=p.split('/').pop(),f=S.drive.get(id); if(/^folder/.test(id))return J({id,trashed:false}); if(!f)return J({},404);
     if(q.get('alt')==='media'){const m=/bytes=(\d+)-(\d+)/.exec(h.get('range')||'');return new Response(m?f.b.subarray(+m[1],+m[2]+1):f.b,{status:m?206:200})}
     return J({size:String(f.b.length),trashed:false})}
   if(u.pathname.startsWith('/gup/'))return fetch(u,{...o});
-  if(u.pathname.startsWith('/storage/v1/object/archive/')){const f=S.storage.get(decodeURIComponent(u.pathname.slice(27)));return new Response(f.b)}
+  const so=/^\/storage\/v1\/object\/(archive|sites)\/(.+)/.exec(u.pathname);if(so){const f=S.storage.get(decodeURIComponent(so[2]));return (siteOf(so[2])?'sites':'archive')===so[1]?new Response(f.b):J({},404)}
   return rest(u,o.method||'GET',new Headers(o.headers),o.body?JSON.parse(o.body):null)}
 function rest(u,m,h,b){const p=u.pathname.replace('/rest/v1/',''),q=u.searchParams,eq=k=>q.get(k)?.replace(/^eq\./,'');
   const svc=h.get('apikey')==='sec',e=who(h.get('authorization')||'');
   if(p==='rpc/whoami')return e?J({email:e,member:e in members,admin:!!members[e]}):J({},401);
+  if(p==='rpc/site_whoami')return e?J({email:e,member:inSite(e,b.p_site),admin:!!members[e]}):J({},401);
   if(p==='rpc/archive_visible_paths')return J(b.paths.filter(x=>visible(e,x)));
   if(p==='archive_items'&&!svc){if(m==='POST'){for(const r of [].concat(b))if(!S.items.some(i=>i.path===r.path))S.items.push({status:'approved',...r});return new Response(null,{status:201})}
     return J(S.items.filter(i=>i.status==='approved'))}
   if(!svc)return J([]);
   if(p==='rpc/archive_not_in_drive')return J(pending());
   if(p==='rpc/archive_drive_lookup')return J(S.files.filter(f=>f.ready&&b.paths.includes(f.path)));
+  if(p==='sites'){if(m==='PATCH'){for(const k in S.sites)if(!q.get('slug')||eq('slug')===k)Object.assign(S.sites[k],b);return new Response(null,{status:204})}const x=S.sites[eq('slug')];return J(x?[x]:[])}
+  if(p==='site_items'){const x=/path\.eq\.([^,]+)/.exec(q.get('or'))[1];return J(S.siteItems.filter(i=>i.path===x||i.voice===x))}
   if(p==='archive_items'){const x=/path\.eq\.([^,]+)/.exec(q.get('or'))[1];return J(S.items.filter(i=>i.path===x||i.voice===x))}
   if(p==='archive_drive_conn'){if(m==='PATCH'){Object.assign(S.conn,b);return new Response(null,{status:204})}return J([S.conn])}
   if(p==='archive_drive_files'){if(m==='POST'){const i=S.files.findIndex(f=>f.path===b.path);i<0?S.files.push(b):Object.assign(S.files[i],b);return new Response(null,{status:201})}

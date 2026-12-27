@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארכיוש</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="/site/style.css">
+<link rel="stylesheet" href="/site/auth.css">
+<link rel="stylesheet" href="/site/admin.css">
+<link rel="stylesheet" href="/central.css">
+<script src="/central-config.js"></script>
+<script src="/site/vendor/supabase-2.120.1.js"></script>
+<script src="/site/auth.js"></script>
+<script src="/central.js" defer></script>
+</head>
+<body>
+<main class="phone admin central">
+  <div class="body">
+    <h1 class="title">כל הארכיונים</h1>
+    <div id="not-admin" class="warn" hidden>הדף הזה רק לאיתן.</div>
+    <div id="area" class="stack" hidden>
+      <div id="list" class="projects"></div>
+      <button type="button" id="new-open" class="btn-main">+ יישוב חדש</button>
+      <form id="new" class="card" hidden>
+        <h2>יישוב חדש</h2>
+        <div class="field">
+          <label for="n-name" class="label">שם הארכיון</label>
+          <input id="n-name" type="text" maxlength="80" value="ארכיון " required>
+        </div>
+        <div class="field">
+          <label for="n-slug" class="label">הסוף של הקישור, באנגלית</label>
+          <input id="n-slug" type="text" dir="ltr" maxlength="31" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="givat-harel" required>
+          <div id="n-link" class="link-preview" dir="ltr"></div>
+          <div class="sub">אותיות קטנות, מספרים ומקף. אחרי הפתיחה הקישור לא משתנה.</div>
+        </div>
+        <div class="field">
+          <label for="n-hero" class="label">תמונה של היישוב (לא חובה)</label>
+          <input id="n-hero" type="file" accept="image/*">
+          <div class="sub">התמונה הזו מופיעה גם לפני הכניסה ובתצוגה בוואטסאפ.</div>
+        </div>
+        <div id="n-err" class="err" role="alert" hidden></div>
+        <div class="row">
+          <button type="submit" id="n-save" class="btn-s solid">פתיחת האתר</button>
+          <button type="button" id="n-cancel" class="btn-s">ביטול</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

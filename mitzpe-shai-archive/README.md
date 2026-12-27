@@ -50,3 +50,7 @@
 - **הגדרה חד-פעמית**: `supabase/drive-setup.sql`; ב-Google Cloud להפעיל Google Drive API ולהוסיף ל-OAuth client את הכתובת `https://wzfputbppvmymtsaufkk.supabase.co/functions/v1/drive/callback`; ב-Supabase הסודות `GOOGLE_DRIVE_CLIENT_ID` ו-`GOOGLE_DRIVE_CLIENT_SECRET`. הפונקציה נפרסת עם `verify_jwt = false` כי היא בודקת הרשאות בעצמה.
 - **בדיקות**: `node supabase/functions/drive/test/api.mjs` (מול Google ו-Supabase מדומים).
 - "נסיון" לא מחובר לדרייב (אין `driveFn` ב-`nisayon/config.js`).
+
+## אתרים ליישובים נוספים (27.12.2026)
+
+הקוד כאן משמש גם את אתרי היישובים ואת הדף המרכזי, ראו `archiyosh/README.md`. באתר של יישוב `CFG.site` מוגדר, ואז משתמשים בטבלאות `site_*`. בלי `CFG.site` הכול נשאר כמו שהיה.

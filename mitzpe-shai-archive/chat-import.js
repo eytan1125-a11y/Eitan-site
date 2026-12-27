@@ -60,7 +60,7 @@
     btn.disabled = true; btn.textContent = "שולח…"; err("");
     var p = function (n) { return String(n).padStart(2, "0"); }, d = new Date();
     var stamp = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "-" + p(d.getHours()) + "-" + p(d.getMinutes()) + "-" + p(d.getSeconds());
-    var folder = "inbox/" + stamp + "_" + Math.random().toString(36).slice(2, 8), path = folder + "/chat.json";
+    var folder = "inbox/" + (CFG.site ? CFG.site + "__" : "") + stamp + "_" + Math.random().toString(36).slice(2, 8), path = folder + "/chat.json";
     var data = { title: title, note: note, imported_at: d.toISOString(), messages: chat.messages };
     var base = CFG.supabaseUrl.replace(/\/$/, "");
     window.ArchiveStore.put(path, new Blob([JSON.stringify(data)], { type: "application/json" }), "application/json").then(function () {

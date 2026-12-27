@@ -21,4 +21,5 @@ window.ARCHIVE_CONFIG = {
 
   // אפשרויות לאתר נוסף על אותו מחסן (ראו nisayon/config.js). כאן לא צריך אותן:
   // itemsTable, removalsTable, whoamiFn, searchFn, loginText, googleOnly, openToAll, adminUploadsOnly
+  // ולאתרי היישובים (archiyosh/): site, root, membersTable, central
 };

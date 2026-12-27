@@ -7,6 +7,9 @@ const G_API = "https://www.googleapis.com/drive/v3";
 const G_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id";
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const PATH = /^inbox\/[\w-]{1,80}\/[\w-]{1,40}\.[a-z0-9]{1,5}$/i;
+// קובץ של יישוב: inbox/<יישוב>__.... בלי זה, הקובץ של מצפה שי. אותו כלל כמו site_of במסד הנתונים
+const siteOf = (p) => (/^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p) || [])[1] || null;
+const SLUG = /^[a-z][a-z0-9-]{1,30}$/;
 const MAX_FILE = 300 * 1024 * 1024;
 const KEEP_FREE = 1024 ** 3; // תמיד משאירים 1GB פנוי, כי Gmail חולק את אותו מקום
 const CHUNK = 8 * 1024 * 1024; // סרטון נשלח בחתיכות, כי לפונקציה יש מגבלת זמן
@@ -52,8 +55,8 @@ export function makeHandler(env, fetch = globalThis.fetch) {
     if (!r.ok) throw new Fail(r.status === 401 ? 401 : 403, "login");
     return r.json();
   }
-  async function member(req) {
-    const me = await asUser(req, "whoami");
+  async function member(req, site) {
+    const me = await (site ? asUser(req, "site_whoami", { p_site: site }) : asUser(req, "whoami"));
     if (!me || !me.member) throw new Fail(403, "not_member");
     return me;
   }
@@ -156,11 +159,8 @@ export function makeHandler(env, fetch = globalThis.fetch) {
         else if ((await db("archive_drive_files?select=path&ready=eq.true&limit=1")).length) return back("other_account");
       }
       if (!folder) {
-        const f = await fetch(G_API + "/files?fields=id", { method: "POST", headers: { ...h, "Content-Type": "application/json" },
-          body: JSON.stringify({ name: "ארכיון מצפה שי (מחסן האתר)", mimeType: "application/vnd.google-apps.folder",
-            description: "הקבצים של אתר הארכיון. לא למחוק ולא להעביר מכאן." }) });
-        if (!f.ok) { console.error("google folder", f.status, (await f.text()).slice(0, 500)); return back("failed"); }
-        folder = (await f.json()).id;
+        folder = await newFolder(j.access_token, "ארכיון מצפה שי");
+        await db("sites?drive_folder_id=not.is.null", { method: "PATCH", prefer: "return=minimal", body: { drive_folder_id: null } }); // תיקיות של חשבון קודם
       }
       await db("archive_drive_conn?id=eq.1", { method: "PATCH", prefer: "return=minimal",
         body: { refresh_token: j.refresh_token, folder_id: folder, connected_at: new Date().toISOString() } });
@@ -169,8 +169,9 @@ export function makeHandler(env, fetch = globalThis.fetch) {
     } catch (e) { console.error("callback", e && e.code || e); return back("failed"); }
   }
 
-  async function status(req) {
-    const me = await member(req);
+  async function status(req, site) {
+    if (site && !SLUG.test(site)) throw new Fail(400, "bad_request");
+    const me = await member(req, site);
     let out;
     try {
       const q = await freeBytes();
@@ -185,20 +186,37 @@ export function makeHandler(env, fetch = globalThis.fetch) {
   }
 
   // ---------- העלאה ----------
+  async function newFolder(auth, name) {
+    const f = await fetch(G_API + "/files?fields=id", { method: "POST", headers: { Authorization: "Bearer " + auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name + " (מחסן האתר)", mimeType: "application/vnd.google-apps.folder",
+        description: "הקבצים של אתר הארכיון. לא למחוק ולא להעביר מכאן." }) });
+    if (!f.ok) { console.error("google folder", f.status, (await f.text()).slice(0, 500)); throw new Fail(502, "google"); }
+    return (await f.json()).id;
+  }
+  // לכל יישוב תיקייה משלו בדרייב. נוצרת בהעלאה הראשונה
+  async function folderFor(site) {
+    if (!site) return (await connection()).folder_id;
+    const row = (await db("sites?select=name,drive_folder_id&slug=eq." + site))[0];
+    if (!row) throw new Fail(404, "unknown");
+    if (row.drive_folder_id) return row.drive_folder_id;
+    const id = await newFolder(await token(), row.name);
+    await db("sites?slug=eq." + site, { method: "PATCH", prefer: "return=minimal", body: { drive_folder_id: id } });
+    return id;
+  }
   async function openSession(path, size, type, origin) {
     const id = (await (await google(G_API + "/files/generateIds?count=1&space=drive")).json()).ids[0];
     const headers = { "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": type, "X-Upload-Content-Length": String(size) };
     if (origin) headers.Origin = origin; // בלי זה דרייב לא מרשה לדפדפן להעלות
-    const c = await connection();
+    const parent = await folderFor(siteOf(path));
     const r = await google(G_UPLOAD, { method: "POST", headers,
-      body: JSON.stringify({ id, name: path.slice(6).replace("/", " "), parents: [c.folder_id], mimeType: type }) });
+      body: JSON.stringify({ id, name: path.slice(6).replace("/", " "), parents: [parent], mimeType: type }) });
     return { id, url: r.headers.get("location") };
   }
 
   async function start(req) {
-    const me = await member(req);
     const { path, size, type } = await req.json();
     if (!PATH.test(path || "") || !Number.isInteger(size) || size < 1) throw new Fail(400, "bad_request");
+    const site = siteOf(path), me = await member(req, site);
     if (size > MAX_FILE) throw new Fail(413, "too_big");
     const mime = /^[\w.+-]+\/[\w.+-]+$/.test(String(type || "").split(";")[0]) ? String(type).split(";")[0] : "application/octet-stream";
     const p = encodeURIComponent(path);
@@ -206,7 +224,7 @@ export function makeHandler(env, fetch = globalThis.fetch) {
     if (old && old.uploaded_by !== me.email) throw new Fail(409, "taken");
     if (old && old.ready) return { done: true };
     // נתיב שכבר מופיע בארכיון שייך לקובץ קיים, ואי אפשר להחליף אותו
-    if ((await db("archive_items?select=id&limit=1&or=(path.eq." + p + ",voice.eq." + p + ")")).length) throw new Fail(409, "taken");
+    if ((await db((site ? "site_items" : "archive_items") + "?select=id&limit=1&or=(path.eq." + p + ",voice.eq." + p + ")")).length) throw new Fail(409, "taken");
     if ((await freeBytes()).free - size < KEEP_FREE) throw new Fail(507, "full");
     const s = await openSession(path, size, mime, req.headers.get("origin"));
     await db("archive_drive_files?on_conflict=path", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
@@ -223,9 +241,10 @@ export function makeHandler(env, fetch = globalThis.fetch) {
     await db("archive_drive_files?path=eq." + encodeURIComponent(path), { method: "PATCH", prefer: "return=minimal", body: { ready: true } });
   }
   async function finish(req) {
-    const me = await member(req);
     const { path } = await req.json();
-    const row = PATH.test(path || "") && (await db("archive_drive_files?path=eq." + encodeURIComponent(path)))[0];
+    if (!PATH.test(path || "")) throw new Fail(400, "bad_request");
+    const me = await member(req, siteOf(path));
+    const row = (await db("archive_drive_files?path=eq." + encodeURIComponent(path)))[0];
     if (!row || row.uploaded_by !== me.email) throw new Fail(404, "unknown");
     if (!row.ready) await confirm(path, row.drive_id, row.size);
     return { ok: true };
@@ -238,7 +257,7 @@ export function makeHandler(env, fetch = globalThis.fetch) {
     if (!list.length) return { left: 0 };
     const o = list[0], size = +o.size;
     if ((await freeBytes()).free - size < KEEP_FREE) throw new Fail(507, "full");
-    const src = await fetch(env.url + "/storage/v1/object/archive/" + o.path.split("/").map(encodeURIComponent).join("/"), { headers: { apikey: env.secretKey } });
+    const src = await fetch(env.url + "/storage/v1/object/" + (siteOf(o.path) ? "sites" : "archive") + "/" + o.path.split("/").map(encodeURIComponent).join("/"), { headers: { apikey: env.secretKey } });
     if (!src.ok) { console.error("migrate read", src.status); throw new Fail(502, "source"); }
     const s = await openSession(o.path, size, o.type, null);
     await db("archive_drive_files?on_conflict=path", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal",
@@ -290,7 +309,7 @@ export function makeHandler(env, fetch = globalThis.fetch) {
       if (req.method === "GET" && action === "callback") return await callback(url);
       if ((req.method === "GET" || req.method === "HEAD") && action === "file") return await file(req, arg);
       let out;
-      if (req.method === "GET" && action === "status") out = await status(req);
+      if (req.method === "GET" && action === "status") out = await status(req, url.searchParams.get("site"));
       else if (req.method === "POST" && Object.hasOwn(posts, action)) out = await posts[action](req);
       else throw new Fail(404, "not_found");
       return Response.json(out, { headers: { ...CORS, "Cache-Control": "no-store" } });

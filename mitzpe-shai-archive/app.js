@@ -310,7 +310,7 @@
     try { localStorage.setItem("archive-name", name); } catch (e) {}
     if (rec && rec.state === "recording") { $("voice-rec").click(); setTimeout(send, 300); return; }
     var stamp = localIso(new Date()).replace(/[:T]/g, "-");
-    sendState = { folder: "inbox/" + stamp + "_" + Math.random().toString(36).slice(2, 8), uploaded: {} };
+    sendState = { folder: "inbox/" + (CFG.site ? CFG.site + "__" : "") + stamp + "_" + Math.random().toString(36).slice(2, 8), uploaded: {} };
     show("screen-sending");
     upload();
   }
