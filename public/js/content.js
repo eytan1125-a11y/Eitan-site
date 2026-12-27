@@ -15,7 +15,7 @@ export const SITE = {
 
   // Portfolio videos (YouTube video IDs).
   videos: [
-    { id: "bldIPtF_41g", title: "קליפ חתונה", tag: "קולנועי · 4K" },
+    { id: "bldIPtF_41g", title: "קליפ חתונה", tag: "קולנועי" },
     { id: "vWXUBp826NU", title: "הפקת קליפ", tag: "כיסוי מלא" },
     { id: "yliPwjc1xls", title: "וידאו לסושיאל", tag: "פורמט אנכי" },
   ],
