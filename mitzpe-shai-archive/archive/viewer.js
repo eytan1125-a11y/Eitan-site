@@ -32,12 +32,7 @@
           var paths = [];
           rows.forEach(function (it) { paths.push(it.path); if (it.voice) paths.push(it.voice); });
           if (!paths.length) return [];
-          return fetch(base + "/storage/v1/object/sign/" + CFG.bucket, {
-            method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
-            body: JSON.stringify({ expiresIn: 60 * 60 * 6, paths: paths })
-          }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (signed) {
-            var url = {};
-            signed.forEach(function (s) { if (s.signedURL) url[s.path] = base + "/storage/v1" + s.signedURL; });
+          return window.ArchiveStore.sign(paths, 60 * 60 * 6).then(function (url) {
             return rows.filter(function (it) { return url[it.path]; }).map(function (it) {
               it.src = url[it.path];
               it.voice = it.voice ? url[it.voice] || null : null;

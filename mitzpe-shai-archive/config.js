@@ -10,7 +10,10 @@ window.ARCHIVE_CONFIG = {
   supabaseAnonKey: "sb_publishable_Paj1aphSeRXl9szKDjROaw_npY1yHth",
   bucket: "archive",
 
-  // בתוכנית החינמית של Supabase קובץ אחד יכול להיות עד 50MB.
+  // הקבצים נשמרים בדרייב של איתן, דרך הפונקציה הזו (supabase/functions/drive). עד שמחברים את דרייב, הם נשמרים ב-Supabase.
+  driveFn: "drive",
+
+  // בתוכנית החינמית של Supabase קובץ אחד יכול להיות עד 50MB. כשדרייב מחובר התקרה היא 300MB, והיא נקבעת בפונקציה.
   maxFileMB: 50,
 
   // תמונות מוקטנות לפני השליחה לעד 1.5MB (החלטה של איתן). סרטונים נשלחים כמו שהם.

@@ -63,10 +63,7 @@
     var folder = "inbox/" + stamp + "_" + Math.random().toString(36).slice(2, 8), path = folder + "/chat.json";
     var data = { title: title, note: note, imported_at: d.toISOString(), messages: chat.messages };
     var base = CFG.supabaseUrl.replace(/\/$/, "");
-    AUTH.headers({ "Content-Type": "application/json", "x-upsert": "false" }).then(function (h) {
-      return fetch(base + "/storage/v1/object/" + CFG.bucket + "/" + path, { method: "POST", headers: h, body: JSON.stringify(data) });
-    }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
+    window.ArchiveStore.put(path, new Blob([JSON.stringify(data)], { type: "application/json" }), "application/json").then(function () {
       return AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal" });
     }).then(function (h) {
       return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items"), { method: "POST", headers: h, body: JSON.stringify({

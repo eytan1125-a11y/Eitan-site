@@ -17,7 +17,7 @@
     $("admin-area").hidden = false;
     // אתר שפתוח לכולם: אין רשימת מורשים לנהל
     if (CFG.openToAll) document.querySelectorAll("[data-members]").forEach(function (s) { s.hidden = true; }); else loadMembers();
-    loadPending(); loadRemovals();
+    loadPending(); loadRemovals(); loadDrive();
   });
 
   function api(path, opts) {
@@ -28,12 +28,45 @@
   }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(text, solid, fn) { var b = el("button", "btn-s" + (solid ? " solid" : ""), text); b.type = "button"; b.onclick = fn; return b; }
-  function sign(paths) {
-    return api("/storage/v1/object/sign/" + CFG.bucket, { method: "POST", body: { expiresIn: 3600, paths: paths } }).then(function (list) {
-      var u = {}; (list || []).forEach(function (s) { if (s.signedURL) u[s.path] = base + "/storage/v1" + s.signedURL; }); return u;
-    });
-  }
+  function sign(paths) { return window.ArchiveStore.sign(paths, 3600); }
   function fmt(iso) { var d = new Date(iso); return d.toLocaleDateString("he-IL") + " " + d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" }); }
+
+  // ---------- המחסן בדרייב ----------
+  var STORE = window.ArchiveStore;
+  var BACK = { ok: "דרייב מחובר. מעכשיו קבצים חדשים נשמרים בו.", cancelled: "החיבור בוטל.", failed: "החיבור לא הצליח. נסה שוב.",
+    no_permission: "Google לא קיבל את האישור לשמור קבצים. נסה שוב, וסמן את התיבה של Google Drive.",
+    other_account: "זה חשבון אחר מזה שהקבצים כבר שמורים בו. צריך להתחבר עם אותו חשבון." };
+  var WHY = { not_connected: "דרייב עוד לא מחובר. הקבצים נשמרים בינתיים במחסן הרגיל.", reconnect: "החיבור לדרייב נותק, והתמונות ששמורות בו לא מוצגות. צריך לחבר מחדש.",
+    full: "הדרייב כמעט מלא. קבצים חדשים נשמרים בינתיים במחסן הרגיל." };
+  function gb(n) { return (n / 1073741824).toFixed(1) + "GB"; }
+  function say(t) { $("drive-msg").textContent = t; $("drive-msg").hidden = !t; }
+  function loadDrive() {
+    if (!STORE.hasDrive) return;
+    $("drive-card").hidden = false;
+    var back = new URLSearchParams(location.search).get("drive");
+    if (back) { say(BACK[back] || ""); history.replaceState(null, "", location.pathname); }
+    return STORE.drive("status").then(function (s) {
+      var up = s.connected || s.reason === "full";
+      $("drive-text").textContent = (s.connected ? "מחובר. " + s.files + " קבצים של האתר שמורים בדרייב." : WHY[s.reason] || "לא הצלחנו לבדוק את דרייב. נסה לרענן את הדף.") +
+        (s.limit ? " תפוס בכל החשבון: " + gb(s.used) + " מתוך " + gb(s.limit) + "." : "");
+      $("drive-connect").hidden = up;
+      $("drive-move").hidden = !(s.connected && s.waiting);
+      $("drive-move").textContent = "להעתיק לדרייב " + s.waiting + " קבצים קיימים";
+    }).catch(function () { $("drive-text").textContent = "לא הצלחנו לבדוק את דרייב. נסה לרענן את הדף."; });
+  }
+  $("drive-connect").onclick = function () {
+    var b = this; b.disabled = true; say("");
+    STORE.drive("connect", {}).then(function (r) { location.href = r.url; }).catch(function (e) {
+      b.disabled = false; say(e.message === "no_client" ? "חסרה עוד הגדרה אחת לפני שאפשר לחבר." : "לא הצלחנו להתחיל את החיבור. נסה שוב.");
+    });
+  };
+  $("drive-move").onclick = function () {
+    var b = this; b.disabled = true;
+    (function next() {
+      return STORE.drive("migrate", {}).then(function (r) { if (r.left) { say("מעתיק… נשארו " + r.left); return next(); } });
+    })().then(function () { say("הכול הועתק. העותק הישן נשאר כגיבוי."); }, function () { say("ההעתקה נעצרה באמצע. אפשר ללחוץ שוב והיא תמשיך."); })
+      .then(function () { b.disabled = false; loadDrive(); });
+  };
 
   // ---------- הוספת אנשים ----------
   function found(text) {

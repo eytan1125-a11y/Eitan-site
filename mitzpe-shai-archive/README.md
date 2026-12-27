@@ -37,3 +37,16 @@
 - ספריות בתיקייה `vendor/` (supabase-js 2.120.1, fflate 0.8.2), בלי שלב בנייה.
 - **נעילה**: הגישה הישנה בלי כניסה (`anon`) עדיין פתוחה עד שהכניסה עובדת. הפקודות לנעילה בסוף `supabase-setup.sql`.
 - הגדרות שצריך בלוח הבקרה של Supabase: Authentication → URL Configuration (Site URL והכתובת של האתר ב-Redirect URLs), ו-Google ב-Sign In / Providers. מייל מובנה של Supabase שולח רק לחברי הצוות של הפרויקט, אז לכולם צריך Google או SMTP משלנו.
+
+## דרייב כמחסן (27.12.2026)
+
+איתן ביקש: דרייב רק כמחסן מאחור, וכל התצוגה דרך האתר.
+
+- **איך זה עובד**: `store.js` שומר ומציג. הפונקציה `supabase/functions/drive` (Edge Function ב-Supabase) מדברת עם Google. קובץ חדש עולה ישר מהטלפון לדרייב, וצפייה עוברת דרך הפונקציה עם קישור חתום ל-3 עד 6 שעות. הקבצים בדרייב נשארים פרטיים.
+- **מה נשאר ב-Supabase**: כניסה, רשימת המורשים, רשימת הפריטים והחיפוש. תעבורת הצפייה נספרת עדיין ב-Supabase.
+- **הרשאה**: `drive.file` בלבד. האתר רואה רק קבצים שהוא עצמו יצר, לא את שאר הדרייב.
+- **כשדרייב לא מחובר או כמעט מלא** (פחות מ-1GB פנוי): שומרים במחסן של Supabase, עד 50MB לקובץ. בדרייב עד 300MB.
+- **חיבור**: `/admin` ← "חיבור לדרייב שלי". שם גם מעתיקים את הקבצים הקיימים; המקור לא נמחק.
+- **הגדרה חד-פעמית**: `supabase/drive-setup.sql`; ב-Google Cloud להפעיל Google Drive API ולהוסיף ל-OAuth client את הכתובת `https://wzfputbppvmymtsaufkk.supabase.co/functions/v1/drive/callback`; ב-Supabase הסודות `GOOGLE_DRIVE_CLIENT_ID` ו-`GOOGLE_DRIVE_CLIENT_SECRET`. הפונקציה נפרסת עם `verify_jwt = false` כי היא בודקת הרשאות בעצמה.
+- **בדיקות**: `node supabase/functions/drive/test/api.mjs` (מול Google ו-Supabase מדומים).
+- "נסיון" לא מחובר לדרייב (אין `driveFn` ב-`nisayon/config.js`).

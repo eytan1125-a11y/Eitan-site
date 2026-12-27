@@ -2,7 +2,8 @@
   "use strict";
   var CFG = window.ARCHIVE_CONFIG || {};
   var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
-  var MAX_BYTES = (CFG.maxFileMB || 50) * 1024 * 1024;
+  var STORE = window.ArchiveStore;
+  var MAX_MB = CFG.maxFileMB || 50;
   var MONTHS = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
   var THIS_YEAR = new Date().getFullYear();
   var MAX_ROWS = 4; // מעל זה: שאלת תאריך אחת לכולן, עם אפשרות לפצל
@@ -47,7 +48,8 @@
     var files = Array.prototype.slice.call(list || []);
     if (!files.length) return;
     $("pick-err").hidden = true;
-    Promise.all(files.map(readItem)).then(function (newItems) {
+    // כמה גדול מותר תלוי במחסן שמחובר
+    (DEMO ? Promise.resolve(MAX_MB) : STORE.maxFileMB()).then(function (mb) { MAX_MB = mb; return Promise.all(files.map(readItem)); }).then(function (newItems) {
       items = items.concat(newItems);
       setConsent(false);
       render();
@@ -58,7 +60,7 @@
     var isVideo = /^video\//.test(file.type) || /\.(mov|mp4|m4v|3gp)$/i.test(file.name);
     var isDoc = !isVideo && !/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name);
     var it = { file: file, url: URL.createObjectURL(file), isVideo: isVideo, isDoc: isDoc, date: null, source: "none",
-               hint: null, tooBig: (isVideo || isDoc) && file.size > MAX_BYTES, month: "", year: "" };
+               hint: null, tooBig: (isVideo || isDoc) && file.size > MAX_MB * 1024 * 1024, month: "", year: "" };
     // במסמכים אין תאריך צילום. רק שם קובץ, ואחרת שואלים.
     return (isDoc ? Promise.resolve(nameDate(file.name)) : findDate(file, isVideo)).then(function (d) {
       if (d && d.date) { it.date = d.date; it.source = d.source; }
@@ -202,7 +204,7 @@
     var big = items.filter(function (x) { return x.tooBig; });
     $("too-big").hidden = !big.length;
     if (big.length) $("too-big").textContent = (big.length === 1 ? "קובץ אחד גדול מדי" : big.length + " קבצים גדולים מדי") +
-      " לגרסת הניסיון (עד " + (CFG.maxFileMB || 50) + "MB לקובץ). הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.";
+      " (עד " + MAX_MB + "MB לקובץ). הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.";
     renderDates();
   }
 
@@ -454,20 +456,7 @@
       });
     }
     // כל קובץ נשלח עם הכניסה של מי ששולח (רק מי שברשימה יכול להעלות)
-    return AUTH.headers().then(function (h) { return new Promise(function (res, rej) {
-      var x = new XMLHttpRequest();
-      x.open("POST", CFG.supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/" + CFG.bucket + "/" + job.key);
-      Object.keys(h).forEach(function (k) { x.setRequestHeader(k, h[k]); });
-      x.setRequestHeader("Content-Type", job.type);
-      x.setRequestHeader("x-upsert", "false");
-      x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded); };
-      x.onload = function () {
-        // 409 = כבר קיים (נשלח בניסיון קודם) — זה בסדר
-        if (x.status >= 200 && x.status < 300 || x.status === 409) res(); else rej(new Error(x.status));
-      };
-      x.onerror = function () { rej(new Error("network")); };
-      x.send(job.body);
-    }); });
+    return STORE.put(job.key, job.body, job.type, onProgress);
   }
 
   function finished(n) {

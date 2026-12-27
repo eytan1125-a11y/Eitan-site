@@ -15,6 +15,7 @@
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.1.js"></script>
 <script src="auth.js"></script>
+<script src="store.js"></script>
 <script src="whatsapp.js"></script>
 <script src="admin.js" defer></script>
 </head>
@@ -36,6 +37,16 @@
         <div id="paste-count" class="sub"></div>
         <button type="button" id="add" class="btn-main">הוספה לרשימה</button>
         <div id="add-msg" class="ok-msg" hidden></div>
+      </section>
+
+      <section class="card" id="drive-card" hidden>
+        <h2>המחסן בדרייב</h2>
+        <p id="drive-text" class="sub"></p>
+        <div class="row">
+          <button type="button" id="drive-connect" class="btn-s solid" hidden>חיבור לדרייב שלי</button>
+          <button type="button" id="drive-move" class="btn-s solid" hidden></button>
+        </div>
+        <div id="drive-msg" class="ok-msg" role="status" hidden></div>
       </section>
 
       <section class="card">
