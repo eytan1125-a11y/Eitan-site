@@ -1,5 +1,5 @@
 import { SITE } from "./content.js";
-import { isFirebaseConfigured, isDateBooked, saveQuoteRequest } from "./firebase.js";
+import { isFirebaseConfigured, saveQuoteRequest } from "./firebase.js";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -59,6 +59,15 @@ document.querySelectorAll(".plan a[data-type]").forEach((a) =>
 );
 
 /* ---------- availability ---------- */
+/** Asks the server, which reads the real Google Calendar. Throws when it cannot tell, so we never show a guess. */
+async function isDateBooked(iso) {
+  const res = await fetch(`/api/availability?date=${iso}`);
+  if (!res.ok) throw new Error(`availability ${res.status}`);
+  const { booked } = await res.json();
+  if (typeof booked !== "boolean") throw new Error("calendar not connected");
+  return booked;
+}
+
 const result = $("#avail-result");
 const showResult = (kind, title, text) => {
   result.className = `result ${kind}`;
@@ -77,9 +86,7 @@ $("#avail-form").addEventListener("submit", async (e) => {
   const btn = $("#avail-btn");
   btn.disabled = true;
   try {
-    let booked = await isDateBooked(iso); // null when Firebase is not configured
-    if (booked === null) booked = SITE.fallbackBookedDates.includes(iso);
-    if (booked) {
+    if (await isDateBooked(iso)) {
       showResult("busy", "תפוס בתאריך הזה", `לצערי ${formatHe(iso)} כבר תפוס. נשמח לבדוק תאריך סמוך.`);
     } else {
       showResult("free", "פנוי! 🎉", `התאריך ${formatHe(iso)} עדיין פתוח. בואו נתפוס אותו לפני שמישהו אחר.`);

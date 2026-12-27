@@ -3,7 +3,18 @@
 Hebrew, RTL, static site. No build step, no npm dependencies. Hosted on **Firebase Hosting**, data in **Cloud Firestore**, admin login with **Firebase Auth (Google)**.
 The owner (Eitan) speaks Hebrew — talk to him in Hebrew, keep it non-technical.
 
-## Your job: connect it to Firebase and deploy
+## Availability comes from Google Calendar (current)
+
+Eytan chose Google Calendar over Firebase for availability. The site is live on **Vercel** (project `eitan-shalem`, deploys from `main`).
+
+- `api/availability.js` answers `?date=YYYY-MM-DD` with yes/no only. It reads the calendar's secret iCal address from the Vercel env var `CALENDAR_ICS_URL`. Never commit, print or log that address.
+- `lib/ics.js` holds the rule for a taken day, the same one as his "בוט הלקוחות" app in Claude: an all-day event, or a title naming a shoot. Change both together.
+- Without the env var the site says it could not check and points to WhatsApp. It never guesses.
+- Tests: `npm test`.
+
+The Firebase notes below are the original plan. They are optional and not in use.
+
+## Original plan: connect it to Firebase and deploy
 
 Everything is built and works locally already. What is left is only the Firebase side. Every placeholder is the string `REPLACE` — find them all with:
 
@@ -31,16 +42,16 @@ There are exactly 3 places:
    ```
    firebase deploy --only firestore:rules,firestore:indexes,hosting
    ```
-8. Open `https://<project-id>.web.app/admin` → sign in with the admin Google account → add the booked dates (old demo list is in `public/js/content.js → fallbackBookedDates`; ask Eitan for his real ones).
+8. Open `https://<project-id>.web.app/admin` → sign in with the admin Google account → add the booked dates (ask Eitan for his real ones).
 9. Smoke test on the live site: pick a booked date in "בדיקת זמינות" → "תפוס"; a free date → "פנוי"; send the quote form → WhatsApp opens and the request appears in `/admin`.
 10. Optional: custom domain via Hosting → Add custom domain (Eitan must own the domain). After that, set `og:image` in `public/index.html` to the absolute URL of `img/about.webp`.
 
-Local preview any time: `firebase emulators:start --only hosting,firestore,auth` or simply `npx serve public` (without Firebase config the site runs on the fallback dates).
+Local preview any time: `firebase emulators:start --only hosting,firestore,auth` or simply `npx serve public`.
 
 ## How it works
 
 - `public/index.html` + `css/styles.css` — the page. Sections: hero, about, portfolio (YouTube), pricing, availability check, quote form, footer.
-- `public/js/content.js` — the things Eitan will ask to change: WhatsApp number, hero image, YouTube video IDs/titles, fallback dates.
+- `public/js/content.js` — the things Eitan will ask to change: WhatsApp number, hero image, YouTube video IDs/titles.
 - `public/js/main.js` — portfolio cards, availability check, quote form.
 - `public/js/firebase.js` — loads the Firebase SDK **10.12.2** from `gstatic.com` (ES modules, no bundler). Does nothing while the config still has `REPLACE_ME`, so the site degrades gracefully.
 - `public/admin.html` + `js/admin.js` — Google sign-in; manage booked dates; list quote requests, mark handled, mark a request's date as booked.

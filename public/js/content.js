@@ -19,11 +19,4 @@ export const SITE = {
     { id: "vWXUBp826NU", title: "הפקת קליפ", tag: "כיסוי מלא" },
     { id: "yliPwjc1xls", title: "וידאו לסושיאל", tag: "פורמט אנכי" },
   ],
-
-  // Used ONLY while Firebase is not configured yet (see js/firebase-config.js).
-  // After Firebase is connected, booked dates live in Firestore and are managed from /admin.html.
-  fallbackBookedDates: [
-    "2026-07-04", "2026-07-18", "2026-08-01", "2026-08-15",
-    "2026-09-05", "2026-09-26", "2026-10-10",
-  ],
 };

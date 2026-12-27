@@ -1,0 +1,6 @@
+{
+  "name": "eitan-shalem-site",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
