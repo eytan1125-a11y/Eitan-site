@@ -19,7 +19,7 @@
     $("admin-area").hidden = false;
     // אתר שפתוח לכולם: אין רשימת מורשים לנהל
     if (CFG.openToAll) document.querySelectorAll("[data-members]").forEach(function (s) { s.hidden = true; }); else loadMembers();
-    loadPending(); loadRemovals(); loadDrive();
+    loadPending(); loadRemovals(); loadDrive(); loadDupes();
   });
 
   function api(path, opts) {
@@ -176,5 +176,92 @@
         });
       });
     });
+  }
+
+  // ---------- תמונות כפולות ----------
+  var PRINTS = "/rest/v1/photo_prints", D = window.PhotoDupes;
+  // מסד הנתונים מחזיר עד 1000 שורות בכל פעם
+  function allRows(path, from) {
+    from = from || 0;
+    return api(path + "&limit=1000&offset=" + from).then(function (r) { return r.length < 1000 ? r : allRows(path, from + 1000).then(function (m) { return r.concat(m); }); });
+  }
+  $("dupes-again").onclick = loadDupes;
+  function dupesSay(t) { $("dupes-msg").textContent = t; $("dupes-msg").hidden = !t; }
+  function loadDupes() {
+    var failed = 0, photos, url;
+    $("dupes-again").hidden = true; $("dupes").innerHTML = ""; dupesSay("בודקים…");
+    Promise.all([
+      allRows(ITEMS + "?select=id,path,name,note,voice,date,date_exact,year,month,created_at&type=eq.image&status=eq.approved&order=id.asc" + SITE),
+      allRows(PRINTS + "?select=path,print,w,h,differs_from&path=like." + (CFG.site ? "inbox/" + CFG.site + "__*" : "inbox/*") + "&order=path.asc")
+    ]).then(function (r) {
+      var known = {}; r[1].forEach(function (p) { known[p.path] = p; });
+      photos = r[0]; photos.forEach(function (it) { Object.assign(it, known[it.path] || {}); });
+      return photos.length ? sign(photos.map(function (it) { return it.path; })) : {};
+    }).then(function (u) {
+      url = u;
+      // רק תמונות חדשות. כל תמונה נבדקת פעם אחת, והתוצאה נשמרת
+      var fresh = photos.filter(function (it) { return !it.print; }), n = 0;
+      return fresh.reduce(function (p, it) {
+        return p.then(function () {
+          dupesSay("בודקים תמונות חדשות… " + (++n) + " מתוך " + fresh.length);
+          return fetch(url[it.path]).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(D.print)
+            .then(function (f) {
+              Object.assign(it, f);
+              return api(PRINTS + "?on_conflict=path", { method: "POST", body: { path: it.path, print: f.print, w: f.w, h: f.h }, headers: { Prefer: "return=minimal,resolution=ignore-duplicates" } })
+                .catch(function (e) { console.warn("print", e); }); // לא נשמר: ייבדק שוב בפעם הבאה
+            }, function (e) { console.warn("photo", it.path, e); failed++; });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      var groups = D.groups(photos.filter(function (it) { return it.print; }));
+      var t = groups.length ? (groups.length === 1 ? "מצאנו קבוצה אחת של תמונות דומות מאוד." : "מצאנו " + groups.length + " קבוצות של תמונות דומות מאוד.") + " מה להוריד?" : "לא מצאנו תמונות כפולות.";
+      if (failed) t += " " + (failed === 1 ? "תמונה אחת לא הצלחנו לבדוק." : failed + " תמונות לא הצלחנו לבדוק.");
+      dupesSay(t);
+      groups.forEach(function (g) { $("dupes").appendChild(dupeCard(g, url)); });
+    }).catch(function (e) { console.warn("dupes", e); dupesSay("לא הצלחנו לבדוק כפילויות. נסה שוב."); })
+      .then(function () { $("dupes-again").hidden = false; });
+  }
+
+  function itemDate(it) {
+    if (it.date) return (it.date_exact === false ? "בערך " : "") + it.date.split("-").reverse().map(Number).join(".");
+    return it.year ? "בערך " + (it.month ? it.month + "." : "") + it.year : "בלי תאריך";
+  }
+  function dupeCard(g, url) {
+    var card = el("div", "item"), pair = el("div", "dupes-pair"), left = g.length;
+    var top = Math.max.apply(null, g.map(function (it) { return it.w * it.h; })), low = Math.min.apply(null, g.map(function (it) { return it.w * it.h; }));
+    var keep = btn(g.length === 2 ? "להשאיר את שתיהן" : "להשאיר את כולן", false, function () {
+      keep.disabled = true;
+      var paths = g.map(function (it) { return it.path; });
+      Promise.all(g.map(function (it) {
+        var list = (it.differs_from || []).concat(paths.filter(function (p) { return p !== it.path && (it.differs_from || []).indexOf(p) < 0; }));
+        return api(PRINTS + "?path=eq." + encodeURIComponent(it.path), { method: "PATCH", body: { differs_from: list }, headers: { Prefer: "return=minimal" } });
+      })).then(function () { card.innerHTML = ""; card.appendChild(el("div", "ok-msg", "נשארות בארכיון. לא נשאל עליהן שוב.")); })
+        .catch(function () { keep.disabled = false; alert("לא הצלחנו לשמור. נסו שוב."); });
+    });
+    g.forEach(function (it) {
+      var box = el("div", "dupe"), a = el("a"), im = el("img");
+      a.href = url[it.path]; a.target = "_blank"; a.rel = "noopener"; im.src = url[it.path]; im.alt = "לפתוח בגדול"; a.appendChild(im); box.appendChild(a);
+      if (top > low * 1.1 && it.w * it.h === top) box.appendChild(el("div", "dupe-best", "הכי חדה"));
+      box.appendChild(el("div", "item-sub", itemDate(it) + (it.name ? " · " + it.name : "")));
+      if (it.note) box.appendChild(el("div", "dupe-note", it.note));
+      if (it.voice) box.appendChild(el("div", "item-sub", "יש הקלטה"));
+      var down = false, b = btn("להוריד", true, function () {
+        b.disabled = true;
+        api(ITEMS + "?id=eq." + it.id, { method: "PATCH", body: { status: down ? "approved" : "hidden" }, headers: { Prefer: "return=minimal" } }).then(function () {
+          down = !down; left += down ? -1 : 1;
+          box.classList.toggle("down", down); b.textContent = down ? "להחזיר" : "להוריד"; b.classList.toggle("solid", !down);
+          sync();
+        }).catch(function () { alert("לא הצלחנו לשמור. נסו שוב."); }).then(function () { b.disabled = false; sync(); });
+      });
+      b.isDown = function () { return down; };
+      box.appendChild(b); pair.appendChild(box); it.btn = b;
+    });
+    // האחרונה שנשארה לא יורדת מכאן, כדי שלא ייעלמו כולן בטעות
+    function sync() {
+      g.forEach(function (it) { if (!it.btn.isDown()) it.btn.hidden = left === 1; });
+      keep.hidden = left < g.length;
+    }
+    card.appendChild(pair); card.appendChild(keep);
+    return card;
   }
 })();

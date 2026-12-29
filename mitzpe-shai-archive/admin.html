@@ -17,6 +17,7 @@
 <script src="auth.js"></script>
 <script src="store.js"></script>
 <script src="whatsapp.js"></script>
+<script src="dupes.js"></script>
 <script src="admin.js" defer></script>
 </head>
 <body>
@@ -52,6 +53,13 @@
       <section class="card">
         <h2>צ'אטים שמחכים לך</h2>
         <div id="pending" class="stack"></div>
+      </section>
+
+      <section class="card" id="dupes-card">
+        <h2>תמונות כפולות</h2>
+        <div id="dupes-msg" class="empty-note" role="status">בודקים…</div>
+        <div id="dupes" class="stack"></div>
+        <button type="button" id="dupes-again" class="btn-s" hidden>לבדוק שוב</button>
       </section>
 
       <section class="card">

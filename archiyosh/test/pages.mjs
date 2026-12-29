@@ -6,7 +6,7 @@ const PORT = 8791, B = 'http://localhost:' + PORT, OUT = new URL('../.vercel/out
 process.env.SUPABASE_URL = B; const page_ = require(OUT + 'functions/page.func/index.cjs'), routes = JSON.parse(fs.readFileSync(OUT + 'config.json')).routes;
 const jwt = (e) => 'h.' + Buffer.from(JSON.stringify({ email: e, exp: 9999999999 })).toString('base64url') + '.s';
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.jpg': 'image/jpeg' };
-const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], files: new Map() };
+const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], files: new Map() };
 const siteOf = (p) => /^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p)?.[1];
 function api(u, m, body, h) {
   const e = (() => { try { return JSON.parse(Buffer.from(h.authorization.split('.')[1], 'base64url')).email; } catch { return null; } })(), boss = e === 'boss@x.co';
@@ -24,7 +24,14 @@ function api(u, m, body, h) {
   if (p === '/rest/v1/rpc/site_add_members') { S.members.push({ site: body.p_site, email: body.pasted.trim() }); return [200, { found: 1, added: 1 }]; }
   if (p === '/rest/v1/rpc/site_search') { assert.ok(isIn(body.p_site)); return [200, S.items.filter((x) => siteOf(x.path) === body.p_site && x.note?.includes(body.q)).map((x) => x.path)]; }
   if (p === '/rest/v1/sites' && m === 'POST') { S.sites.push({ url: null, ...body }); return [201]; }
-  if (p === '/rest/v1/site_items') { if (m === 'POST') { for (const r of [].concat(body)) { assert.ok(isIn(siteOf(r.path)), r.path); S.items.push({ status: 'approved', ...r }); } return [201]; } assert.ok(eq('site'), 'filter by site'); return [200, S.items.filter((x) => siteOf(x.path) === eq('site') && x.status === eq('status') && (!eq('type') || x.type === eq('type')))]; }
+  if (p === '/rest/v1/photo_prints') {
+    assert.ok(boss); const row = S.prints.find((x) => x.path === eq('path'));
+    if (m === 'POST') { assert.match(body.print, /^[0-9a-f]{64}$/); S.prints.push({ differs_from: [], ...body }); return [201]; }
+    if (m === 'PATCH') { Object.assign(row, body); return [204]; }
+    return [200, S.prints];
+  }
+  if (p === '/rest/v1/site_items' && m === 'PATCH') { assert.ok(boss); S.items[eq('id') - 1].status = body.status; return [204]; }
+  if (p === '/rest/v1/site_items') { if (m === 'POST') { for (const r of [].concat(body)) { assert.ok(isIn(siteOf(r.path)), r.path); S.items.push({ id: S.items.length + 1, status: 'approved', ...r }); } return [201]; } assert.ok(eq('site'), 'filter by site'); return [200, S.items.filter((x) => siteOf(x.path) === eq('site') && x.status === eq('status') && (!eq('type') || x.type === eq('type')))]; }
   if (p === '/rest/v1/site_removals') { if (m === 'POST') { S.removals.push({ id: 1, created_at: new Date().toISOString(), ...body }); return [201]; } assert.ok(eq('site')); return [200, S.removals.filter((x) => siteOf(x.path) === eq('site'))]; }
   if (p === '/rest/v1/site_members') { assert.ok(eq('site')); if (m === 'DELETE') { S.members = S.members.filter((x) => !(x.site === eq('site') && x.email === eq('email'))); return [204]; } return [200, S.members.filter((x) => x.site === eq('site'))]; }
   if (p === '/storage/v1/object/sign/sites') return [200, body.paths.map((x) => ({ path: x, signedURL: S.files.has('sites/' + x) ? '/object/s/sites/' + x : null }))];
@@ -83,6 +90,18 @@ await a.click('#screen-done a[href="archive/"]'); await a.waitForSelector('.cell
 await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); await a.click('.cell'); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
 for (const u of ['/other/', '/other/archive/', '/']) { await a.goto(B + u); await a.waitForSelector('#gate'); assert.match(await a.textContent('#gate'), /לא ברשימה/); }
 await a.goto(B + '/givat-harel/admin'); await a.waitForSelector('#not-admin:not([hidden])');
+
+// תמונות כפולות: אותה תמונה מוקטנת נתפסת, תמונה אחרת לא. איתן מוריד, מחזיר, או משאיר את שתיהן
+const small = Buffer.from(await p.evaluate(async (u) => { const b = await createImageBitmap(await (await fetch(u)).blob()), c = document.createElement('canvas'); c.width = 400; c.height = Math.round(400 * b.height / b.width); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.5).split(',')[1]; }, 'data:image/jpeg;base64,' + fs.readFileSync(img).toString('base64')), 'base64');
+const add = (n, buf, more) => { const f = 'inbox/givat-harel__' + n; S.files.set('sites/' + f + '/001.jpg', buf); S.items.push({ id: S.items.length + 1, status: 'approved', type: 'image', path: f + '/001.jpg', folder: f, ...more }); };
+add('small', small, { name: 'דנה', date: '2024-05-03' }); add('hill', fs.readFileSync(new URL('../../mitzpe-shai-archive/hill.jpg', import.meta.url)));
+const admin = B + '/givat-harel/admin'; await p.goto(admin); await p.waitForSelector('.dupe'); assert.equal(await p.locator('.dupe').count(), 2); assert.equal(S.prints.length, 3);
+assert.equal(await p.locator('.dupe').first().locator('.dupe-best').count(), 1); await p.locator('#dupes-card').scrollIntoViewIfNeeded(); await p.locator('.dupe img').last().evaluate((i) => i.decode()); if (SHOTS) await p.locator('#dupes-card').screenshot({ path: path.join(SHOTS, 'dupes.png') });
+await p.locator('.dupe').nth(1).getByText('להוריד').click(); await p.waitForSelector('.dupe.down'); assert.equal(S.items[1].status, 'hidden'); assert.equal(await p.locator('.dupe').first().getByText('להוריד').isVisible(), false);
+if (SHOTS) await p.locator('#dupes-card').screenshot({ path: path.join(SHOTS, 'dupes-down.png') });
+await p.getByText('להחזיר').click(); await p.waitForFunction(() => !document.querySelector('.dupe.down')); assert.equal(S.items[1].status, 'approved');
+await p.click('text=להשאיר את שתיהן'); await p.waitForSelector('#dupes .ok-msg'); await p.click('#dupes-again'); await p.waitForFunction(() => /לא מצאנו/.test(document.querySelector('#dupes-msg').textContent)); assert.equal(S.prints.length, 3);
+S.items.length = 1;
 
 // בלי כניסה, קישור שגוי, ואתר שיושב בכתובת אחרת
 let n = await as(null); await n.goto(B + '/givat-harel/'); await n.waitForSelector('#g-google:not([hidden])'); await shot(n, 'gate');
