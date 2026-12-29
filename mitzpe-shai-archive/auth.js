@@ -129,6 +129,10 @@
     if (me.admin && !/\/admin/.test(location.pathname)) {
       var a = document.createElement("a"); a.href = "/admin"; a.textContent = "ניהול"; bar.appendChild(a);
     }
+    // מדף הניהול של כל יישוב חוזרים לדף המרכזי של איתן (archiyosh/central)
+    if (me.admin && /\/admin/.test(location.pathname)) {
+      var c = document.createElement("a"); c.href = CFG.site ? "/" : "https://archiyosh.vercel.app/"; c.textContent = "לניהול הכללי"; bar.appendChild(c);
+    }
     var out = document.createElement("button"); out.type = "button"; out.textContent = "יציאה"; out.onclick = A.signOut; bar.appendChild(out);
     var main = document.querySelector("main") || document.body;
     main.insertBefore(bar, main.firstChild);
