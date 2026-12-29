@@ -133,6 +133,7 @@
     $("v-name").textContent = it.name ? "שלח/ה: " + it.name : "";
     var au = $("v-voice"); au.hidden = !it.voice; if (it.voice) au.src = it.voice; else au.removeAttribute("src");
     $("rm-open").hidden = !(LIVE && it.path); $("rm-form").hidden = true; $("rm-done").hidden = true; $("rm-err").hidden = true;
+    bgReset(it);
     $("prev").disabled = i === 0; $("next").disabled = i === list.length - 1;
     $("viewer").hidden = false; document.body.style.overflow = "hidden";
   }
@@ -157,6 +158,57 @@
       $("rm-reason").value = ""; $("rm-contact").value = "";
     }).catch(function () { $("rm-err").hidden = false; }).then(function () { btn.disabled = false; });
   };
+
+  // ---------- תמונת הרקע ----------
+  // רק למנהל. ההרשאה עצמה נאכפת במסד הנתונים (הטבלה sites והדלי site-heroes).
+  var SITE = CFG.site || CFG.heroSite, bgSeq = 0;
+  function bgReset(it) {
+    bgSeq++;
+    $("bg-open").hidden = !(LIVE && SITE && AUTH.me && AUTH.me.admin && it.type === "image");
+    $("bg-form").hidden = $("bg-done").hidden = $("bg-undo").hidden = true;
+    $("bg-save").disabled = $("bg-cancel").disabled = false;
+  }
+  function bgSay(t) { $("bg-done").textContent = t; $("bg-done").hidden = false; }
+  function bgRow(method, body) {
+    return AUTH.headers({ "Content-Type": "application/json", Prefer: "return=representation" }).then(function (h) {
+      return fetch(base + "/rest/v1/sites?select=hero&slug=eq." + SITE, { method: method, headers: h, body: body && JSON.stringify(body), cache: "no-store" });
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (rows) { if (!rows.length) throw new Error("no site"); return rows[0].hero; });
+  }
+  function bgShow(src) { document.querySelectorAll("[data-hero]").forEach(function (e) { e.src = src; }); }
+  // עותק מוקטן, כי התמונה בארכיון עצמה נעולה וזו צריכה להיות גלויה
+  function bgCopy(src) {
+    return fetch(src).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(function (b) { return createImageBitmap(b, { imageOrientation: "from-image" }); }).then(function (bmp) {
+        var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        return new Promise(function (res, rej) { c.toBlob(function (b) { if (b) res(b); else rej(new Error("jpeg")); }, "image/jpeg", 0.85); });
+      });
+  }
+  $("bg-sub").textContent = "היא תופיע גם במסך הכניסה" + (CFG.site ? " ובתצוגה המקדימה בוואטסאפ" : "") + ", אז גם מי שלא ברשימה יראה אותה.";
+  $("bg-open").onclick = function () { $("bg-open").hidden = $("bg-done").hidden = true; $("bg-form").hidden = false; };
+  $("bg-cancel").onclick = function () { $("bg-form").hidden = true; $("bg-open").hidden = false; };
+  $("bg-save").onclick = function () {
+    var it = list[cur], seq = bgSeq, name = SITE + "-" + Date.now() + ".jpg", before, shown = document.querySelector("[data-hero]").src;
+    $("bg-save").disabled = $("bg-cancel").disabled = true; bgSay("מחליפים…");
+    Promise.all([bgCopy(it.src), bgRow("GET")]).then(function (r) {
+      before = r[1];
+      return AUTH.headers({ "Content-Type": "image/jpeg" }).then(function (h) { return fetch(base + "/storage/v1/object/site-heroes/" + name, { method: "POST", headers: h, body: r[0] }); });
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return bgRow("PATCH", { hero: name }); }).then(function () {
+      bgShow(base + "/storage/v1/object/public/site-heroes/" + name);
+      if (seq !== bgSeq) return; // כבר עברו לתמונה אחרת
+      $("bg-form").hidden = true; $("bg-undo").hidden = false; bgSay("זו תמונת הרקע עכשיו.");
+      $("bg-undo").onclick = function () {
+        var u = this; u.disabled = true;
+        bgRow("PATCH", { hero: before }).then(function () { bgShow(shown); if (seq === bgSeq) { u.hidden = true; $("bg-open").hidden = false; bgSay("התמונה הקודמת חזרה."); $("bg-save").disabled = $("bg-cancel").disabled = false; } })
+          .catch(function () { if (seq === bgSeq) bgSay("לא הצלחנו להחזיר. נסה שוב."); }).then(function () { u.disabled = false; });
+      };
+    }).catch(function (e) {
+      console.warn("hero", e);
+      if (seq === bgSeq) { $("bg-save").disabled = $("bg-cancel").disabled = false; bgSay("לא הצלחנו להחליף. נסה שוב."); }
+    });
+  };
+
   $("prev").onclick = function () { if (cur > 0) open(cur - 1); };
   $("next").onclick = function () { if (cur < list.length - 1) open(cur + 1); };
   document.addEventListener("keydown", function (e) { if (!$("viewer").hidden && e.key === "Escape") close(); });

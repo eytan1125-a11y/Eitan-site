@@ -43,6 +43,7 @@ select t_no($q$select sites_overview()$q$, 'member sees overview');
 select t_ok(t_rows($q$select 1 from public.sites$q$) + t_rows($q$select 1 from public.site_members$q$) + t_rows($q$select 1 from public.site_removals$q$) = 0, 'member lists nothing');
 select t_ok(t_rows($q$update public.site_items set status = 'hidden'$q$) = 0, 'member cannot hide');
 select t_ok(t_rows($q$delete from public.site_members$q$) = 0, 'member cannot remove members');
+select t_ok(t_rows($q$update public.sites set hero = 'a.jpg' where slug = 'alef'$q$) = 0, 'member cannot change hero');
 
 -- בן מבית: לא רואה כלום מאלף, גם אם יש לו את הנתיב
 select t_as('ben@x.co');
@@ -66,6 +67,8 @@ select t_ok((select count(*) from public.site_items) = 2, 'boss sees pending');
 select t_ok((select e->>'items' = '1' and e->>'waiting' = '2' and e->>'people' = '1' from json_array_elements(sites_overview()) e where e->>'slug' = 'alef'), 'overview alef');
 select t_ok((select e->>'items' = '1' and e->>'people' = '2' from json_array_elements(sites_overview()) e where e->>'slug' = 'mitzpe-shai'), 'overview mitzpe');
 select t_ok(t_rows($q$update public.site_items set status = 'hidden' where path = 'inbox/alef__s1/001.jpg'$q$) = 1, 'boss hides');
+insert into storage.objects (bucket_id, name) values ('site-heroes', 'mitzpe-shai-1.jpg');
+select t_ok(t_rows($q$update public.sites set hero = 'mitzpe-shai-1.jpg' where slug in ('alef', 'mitzpe-shai') returning hero$q$) = 2, 'boss changes hero');
 select t_ok(t_rows($q$delete from public.site_members where email = 'ben@x.co' and site = 'bet'$q$) = 1, 'boss removes ben');
 insert into public.photo_prints (path, print, w, h) values ('inbox/alef__s1/001.jpg', repeat('0f', 32), 10, 10);
 select t_ok(t_rows($q$update public.photo_prints set differs_from = '{x}'$q$) = 1, 'boss marks different');

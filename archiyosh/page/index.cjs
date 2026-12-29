@@ -40,11 +40,12 @@ module.exports = async function (req, res) {
     const site = m && await lookup(m[1]);
     if (!site) return send(404, "text/html; charset=utf-8", '<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>לא נמצא</title><p style="font:20px sans-serif;padding:24px">אין ארכיון בכתובת הזו. בדקו את הקישור ששלחו לכם.</p>');
     const cache = { "Cache-Control": "public, max-age=0, s-maxage=30" }; // שינוי שם או תמונה מופיע תוך חצי דקה
-    if (site.url) return send(302, "text/plain", "", { Location: site.url + "/" + m[2] });
 
     const host = "https://" + (req.headers["x-forwarded-host"] || req.headers.host);
     const hero = !site.hero ? host + "/site/default.jpg" : /^https:/.test(site.hero) ? site.hero : SUPABASE + "/storage/v1/object/public/site-heroes/" + site.hero;
     if (m[2] === "hero.jpg") return send(302, "text/plain", "", { Location: hero, ...cache });
+    // גם מצפה שי לוקח מכאן את תמונת הרקע, אז ההפניה לאתר שלו באה אחריה
+    if (site.url) return send(302, "text/plain", "", { Location: site.url + "/" + m[2] });
     if (m[2] === "config.js") return send(200, "text/javascript; charset=utf-8", "window.ARCHIVE_CONFIG = " + JSON.stringify(config(site)) + ";", cache);
 
     const name = esc(site.name);

@@ -24,6 +24,7 @@ function api(u, m, body, h) {
   if (p === '/rest/v1/rpc/site_add_members') { S.members.push({ site: body.p_site, email: body.pasted.trim() }); return [200, { found: 1, added: 1 }]; }
   if (p === '/rest/v1/rpc/site_search') { assert.ok(isIn(body.p_site)); return [200, S.items.filter((x) => siteOf(x.path) === body.p_site && x.note?.includes(body.q)).map((x) => x.path)]; }
   if (p === '/rest/v1/sites' && m === 'POST') { S.sites.push({ url: null, ...body }); return [201]; }
+  if (p === '/rest/v1/sites') { assert.ok(boss); const s = S.sites.find((x) => x.slug === eq('slug')); if (m === 'PATCH') { assert.deepEqual(Object.keys(body), ['hero']); Object.assign(s, body); } return [200, [{ hero: s.hero }]]; }
   if (p === '/rest/v1/photo_prints') {
     assert.ok(boss); const row = S.prints.find((x) => x.path === eq('path'));
     if (m === 'POST') { assert.match(body.print, /^[0-9a-f]{64}$/); S.prints.push({ differs_from: [], ...body }); return [201]; }
@@ -88,7 +89,7 @@ const source = await (await fetch(B + '/givat-harel/')).text(); assert.match(sou
 await shot(a, 'site'); await a.setInputFiles('#file-input', img); await a.waitForSelector('#consent-btn'); await a.selectOption('#dates select[aria-label="שנה"]', '2024'); await a.fill('#note', 'חריש ראשון'); await a.click('#consent-btn'); await a.click('#send'); await a.waitForSelector('#screen-done:not([hidden])');
 assert.match(S.items[0].path, /^inbox\/givat-harel__[\w-]+\/001\.jpg$/); assert.match(S.items[0].folder, /^inbox\/givat-harel__/);
 await a.click('#screen-done a[href="archive/"]'); await a.waitForSelector('.cell'); assert.equal(a.url(), B + '/givat-harel/archive/'); assert.ok(await a.locator('.cell img').evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
-await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); await a.click('.cell'); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
+await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); await a.click('.cell'); assert.equal(await a.locator('#bg-open').isVisible(), false); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
 for (const u of ['/other/', '/other/archive/', '/']) { await a.goto(B + u); await a.waitForSelector('#gate'); assert.match(await a.textContent('#gate'), /לא ברשימה/); }
 await a.goto(B + '/givat-harel/admin'); await a.waitForSelector('#not-admin:not([hidden])'); assert.equal(await a.getByText('לניהול הכללי').count(), 0);
 
@@ -104,9 +105,16 @@ await p.getByText('להחזיר').click(); await p.waitForFunction(() => !docume
 await p.click('text=להשאיר את שתיהן'); await p.waitForSelector('#dupes .ok-msg'); await p.click('#dupes-again'); await p.waitForFunction(() => /לא מצאנו/.test(document.querySelector('#dupes-msg').textContent)); assert.equal(S.prints.length, 3);
 S.items.length = 1;
 
+// תמונת רקע מהארכיון: רק איתן, עם אישור ואפשרות לחזור
+const was = S.sites[2].hero; await p.goto(B + '/givat-harel/archive/'); await p.click('.cell'); await p.click('#bg-open'); await shot(p, 'bg'); await p.click('#bg-cancel'); assert.equal(S.sites[2].hero, was);
+await p.click('#bg-open'); await p.click('#bg-save'); await p.waitForSelector('#bg-undo:not([hidden])'); assert.notEqual(S.sites[2].hero, was); assert.ok(S.files.has('site-heroes/' + S.sites[2].hero)); await shot(p, 'bg-done');
+assert.ok((await (await fetch(B + '/givat-harel/')).text()).includes(S.sites[2].hero)); assert.ok((await p.getAttribute('[data-hero]', 'src')).endsWith(S.sites[2].hero));
+await p.click('#bg-undo'); await p.waitForSelector('#bg-open:not([hidden])'); assert.equal(S.sites[2].hero, was); await p.click('#close');
+
 // בלי כניסה, קישור שגוי, ואתר שיושב בכתובת אחרת
 let n = await as(null); await n.goto(B + '/givat-harel/'); await n.waitForSelector('#g-google:not([hidden])'); await shot(n, 'gate');
 assert.equal((await fetch(B + '/nothing/')).status, 404); assert.equal((await fetch(B + '/mitzpe-shai/archive/', { redirect: 'manual' })).headers.get('location'), 'https://mitzpe.example/archive/');
+S.sites[0].hero = 'mitzpe-shai-1.jpg'; assert.match((await fetch(B + '/mitzpe-shai/hero.jpg', { redirect: 'manual' })).headers.get('location'), /site-heroes\/mitzpe-shai-1\.jpg$/);
 
 await p.goto(B + '/'); await p.waitForSelector('.project-wait'); await shot(p, 'central'); await p.setViewportSize({ width: 1100, height: 800 }); await shot(p, 'central-wide');
 assert.deepEqual(errors, []); console.log('pages ok'); process.exit(0);

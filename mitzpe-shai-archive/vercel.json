@@ -1,0 +1,6 @@
+{
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/hero.jpg", "destination": "https://archiyosh.vercel.app/mitzpe-shai/hero.jpg", "permanent": false }
+  ]
+}
