@@ -79,7 +79,8 @@ assert.match(S.sites[2].hero, /^givat-harel-\d+\.jpg$/); S.sites[2].name = 'אר
 await p.locator('.project').nth(2).getByText('העתקת קישור').click(); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), B + '/givat-harel/');
 // דף הניהול של היישוב
 await p.locator('.project').nth(2).getByText('ניהול', { exact: true }).click(); await p.waitForURL('**/givat-harel/admin'); await p.fill('#paste', 'ana@x.co'); await p.click('#add'); await p.waitForSelector('.member'); assert.equal(await p.locator('#drive-card').isVisible(), false);
-assert.equal(await p.title(), 'ניהול · ארכיון גבעת הראל'); await p.click('text=לצפייה בארכיון'); await p.waitForURL('**/givat-harel/archive/');
+assert.equal(await p.title(), 'ניהול · ארכיון גבעת הראל'); await shot(p, 'admin'); await p.click('text=לניהול הכללי'); await p.waitForURL(B + '/'); await p.waitForSelector('.project'); await p.goBack(); await p.waitForSelector('.userbar');
+await p.click('text=לצפייה בארכיון'); await p.waitForURL('**/givat-harel/archive/'); assert.equal(await p.getByText('לניהול הכללי').count(), 0);
 
 // מי שקיבל קישור: רואה רק את היישוב שלו
 let a = await as('ana@x.co'); await a.goto(B + '/givat-harel'); await a.waitForSelector('.userbar'); assert.equal(a.url(), B + '/givat-harel/');
@@ -89,7 +90,7 @@ assert.match(S.items[0].path, /^inbox\/givat-harel__[\w-]+\/001\.jpg$/); assert.
 await a.click('#screen-done a[href="archive/"]'); await a.waitForSelector('.cell'); assert.equal(a.url(), B + '/givat-harel/archive/'); assert.ok(await a.locator('.cell img').evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
 await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); await a.click('.cell'); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
 for (const u of ['/other/', '/other/archive/', '/']) { await a.goto(B + u); await a.waitForSelector('#gate'); assert.match(await a.textContent('#gate'), /לא ברשימה/); }
-await a.goto(B + '/givat-harel/admin'); await a.waitForSelector('#not-admin:not([hidden])');
+await a.goto(B + '/givat-harel/admin'); await a.waitForSelector('#not-admin:not([hidden])'); assert.equal(await a.getByText('לניהול הכללי').count(), 0);
 
 // תמונות כפולות: אותה תמונה מוקטנת נתפסת, תמונה אחרת לא. איתן מוריד, מחזיר, או משאיר את שתיהן
 const small = Buffer.from(await p.evaluate(async (u) => { const b = await createImageBitmap(await (await fetch(u)).blob()), c = document.createElement('canvas'); c.width = 400; c.height = Math.round(400 * b.height / b.width); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.5).split(',')[1]; }, 'data:image/jpeg;base64,' + fs.readFileSync(img).toString('base64')), 'base64');
