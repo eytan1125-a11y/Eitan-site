@@ -29,3 +29,5 @@
 .chat-who{font-size:14px;font-weight:700;color:#1F4D45}
 .chat-text{font-size:17px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-time{font-size:12px;color:#7C918A;text-align:left}
+.gate-privacy{margin:0;font-size:16px;line-height:1.45;color:#40544E}
+.gate-privacy a{color:#1F4D45}

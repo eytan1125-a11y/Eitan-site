@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ארכיון מצפה שי</title>
+<meta name="robots" content="noindex">
+<meta property="og:title" content="ארכיון מצפה שי">
+<meta property="og:description" content="התמונות והסיפורים של הגבעה, לפי תאריכים">
+<meta property="og:image" content="https://mitzpe-shai-archive.vercel.app/hill.jpg">
+<meta name="theme-color" content="#1F4D45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Secular+One&display=swap">
+<link rel="stylesheet" href="viewer.css">
+<link rel="stylesheet" href="../auth.css">
+<script src="../config.js"></script>
+<script src="../vendor/supabase-2.120.1.js"></script>
+<script src="../auth.js"></script>
+<script src="../store.js"></script>
+<script src="../whatsapp.js"></script>
+<script src="viewer.js" defer></script>
+</head>
+<body>
+<main class="phone">
+  <nav class="tabs" aria-label="ניווט">
+    <a class="tab" href="../">הוספת תמונות</a>
+    <span class="tab on" aria-current="page">לצפייה בארכיון</span>
+  </nav>
+  <header class="top">
+    <img class="hero" data-hero alt="">
+    <div class="top-text">
+      <h1 data-site-name></h1>
+      <div id="summary" class="summary"></div>
+    </div>
+  </header>
+  <div class="demo-banner" id="demo-banner" hidden>הדגמה: כרגע יש בארכיון רק את הפריט הראשון</div>
+  <div class="search">
+    <input id="q" type="search" enterkeyhint="search" placeholder="חיפוש: שם, מילה, מקום או שנה" aria-label="חיפוש בארכיון">
+    <div id="q-info" class="q-info" hidden></div>
+  </div>
+  <div id="timeline" class="timeline"></div>
+  <a class="add" href="../">+ להוסיף תמונות לארכיון</a>
+</main>
+
+<div id="viewer" class="viewer" hidden>
+  <button type="button" id="close" class="close" aria-label="סגירה">✕</button>
+  <div id="media" class="media"></div>
+  <div class="info">
+    <div id="v-date" class="v-date"></div>
+    <div id="v-note" class="v-note"></div>
+    <div id="v-name" class="v-name"></div>
+    <audio id="v-voice" controls hidden></audio>
+    <button type="button" id="rm-open" class="rm-link" hidden>בקשה להסרה מהארכיון</button>
+    <form id="rm-form" class="rm-form" hidden>
+      <div class="rm-title">בקשה להסרה</div>
+      <div class="rm-sub">הבקשה תגיע לאיתן, והוא יחליט אם להסיר.</div>
+      <label for="rm-reason">למה? (לא חובה)</label>
+      <textarea id="rm-reason" rows="2" maxlength="2000" placeholder="למשל: הילד שלי בתמונה"></textarea>
+      <label for="rm-contact">שם או טלפון, אם רוצים שיחזרו אליך (לא חובה)</label>
+      <input id="rm-contact" type="text" maxlength="200" autocomplete="name">
+      <div class="rm-actions">
+        <button type="submit" id="rm-send" class="rm-send">שליחת הבקשה</button>
+        <button type="button" id="rm-cancel" class="rm-cancel">ביטול</button>
+      </div>
+      <div id="rm-err" class="rm-err" hidden>לא הצלחנו לשלוח. נסו שוב עוד מעט.</div>
+    </form>
+    <div id="rm-done" class="rm-done" hidden>הבקשה נשלחה לאיתן. תודה.</div>
+    <button type="button" id="bg-open" class="rm-link" hidden>לשים כתמונת הרקע</button>
+    <div id="bg-form" class="rm-form" hidden>
+      <div class="rm-title">לשים את התמונה הזו בראש האתר?</div>
+      <div id="bg-sub" class="rm-sub"></div>
+      <div class="rm-actions">
+        <button type="button" id="bg-save" class="rm-send">כן, להחליף</button>
+        <button type="button" id="bg-cancel" class="rm-cancel">ביטול</button>
+      </div>
+    </div>
+    <div id="bg-done" class="rm-done" role="status" hidden></div>
+    <button type="button" id="bg-undo" class="rm-link" hidden>להחזיר את הקודמת</button>
+  </div>
+  <div class="nav">
+    <button type="button" id="prev">הקודמת ›</button>
+    <button type="button" id="next">‹ הבאה</button>
+  </div>
+</div>
+</body>
+</html>
