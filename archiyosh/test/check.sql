@@ -74,6 +74,13 @@ insert into public.photo_prints (path, print, w, h) values ('inbox/alef__s1/001.
 select t_ok(t_rows($q$update public.photo_prints set differs_from = '{x}'$q$) = 1, 'boss marks different');
 select t_as('ana@x.co');
 select t_ok((select count(*) from storage.objects) = 0, 'hidden photo is closed');
+insert into public.problem_reports (code, site, report) values ('A1', 'alef', 'x');
+select t_no($q$insert into public.problem_reports (code, site, report) values ('A1', 'bet', 'x')$q$, 'report for another site');
+select t_no($q$insert into public.problem_reports (code, site, report) values ('A1', 'mitzpe-shai', 'x')$q$, 'report for mitzpe');
+select t_ok(t_rows('select 1 from public.problem_reports') = 0, 'member sees no reports');
+select t_as('boss@x.co');
+select t_ok(t_rows('select 1 from public.problem_reports') = 1, 'boss sees reports');
+select t_as('ana@x.co');
 select t_ok(t_rows($q$select 1 from public.photo_prints$q$) + t_rows($q$update public.photo_prints set differs_from = '{}'$q$) = 0, 'member sees no prints');
 select t_no($q$insert into public.photo_prints (path, print, w, h) values ('inbox/alef__s1/2.jpg', repeat('0f', 32), 1, 1)$q$, 'member adds print');
 
@@ -82,6 +89,8 @@ reset role; set role anon; select t_as(null);
 select t_ok(site_public('alef')->>'name' = 'ארכיון אלף' and site_public('nope') is null, 'public name');
 select t_no('select 1 from public.sites', 'anon sites');
 select t_no('select 1 from public.photo_prints', 'anon prints');
+select t_no('select 1 from public.problem_reports', 'anon reports');
+select t_no($q$insert into public.problem_reports (code, site, report) values ('A1', 'alef', 'x')$q$, 'anon adds report');
 select t_no('select 1 from public.site_items', 'anon items');
 select t_no($q$select site_whoami('alef')$q$, 'anon whoami');
 

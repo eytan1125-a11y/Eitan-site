@@ -164,6 +164,13 @@
       <div id="send-fail" hidden>
         <div class="sending-text">משהו נתקע. מה שכבר נשלח נשמר.</div>
         <button type="button" id="retry" class="btn-white">להמשיך מאיפה שעצרנו</button>
+        <div id="report" hidden>
+          <div class="sending-text">שוב נתקע? שלחו לאיתן את פרטי התקלה.</div>
+          <a id="report-wa" class="btn-outline-light" target="_blank" rel="noopener">לשלוח לאיתן בוואטסאפ</a>
+          <button type="button" id="report-copy" class="btn-outline-light">להעתיק את פרטי התקלה</button>
+          <div id="report-saved" class="sending-note" hidden>הפרטים כבר נשמרו לבדיקה.</div>
+          <details id="report-more"><summary>מה כתוב שם?</summary><pre id="report-text"></pre></details>
+        </div>
       </div>
     </div>
   </section>

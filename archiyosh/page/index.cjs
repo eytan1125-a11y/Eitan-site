@@ -29,6 +29,7 @@ function config(site) {
     loginText: "הארכיון פתוח רק לאנשים שאיתן הוסיף לרשימה. נכנסים פעם אחת, והטלפון זוכר.",
     googleOnly: true, // המייל המובנה של Supabase לא שולח לאנשים מבחוץ
     maxFileMB: 50, maxImageMB: 1.5,
+    helpPhone: "972527203300", // איתן, לדיווח תקלה בוואטסאפ
   };
 }
 

@@ -102,3 +102,11 @@ select{padding:0 10px;border:2px solid var(--orange)}
 .consent-line{text-align:center;font-size:16px;color:var(--muted)}
 .terms-link{min-height:44px;padding:0;border:0;background:none;color:#0B57D0;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .terms{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;background:var(--mint)}
+
+#send-fail,#report{width:100%;display:flex;flex-direction:column;gap:14px}
+#send-fail[hidden],#report[hidden]{display:none}
+#report{margin-top:14px;padding-bottom:28px}
+button.btn-outline-light{background:none;font-family:inherit;cursor:pointer}
+#report-more{color:var(--pale);font-size:16px}
+#report-more summary{min-height:44px;line-height:44px;cursor:pointer;text-decoration:underline}
+#report-text{margin:0;padding:12px;border-radius:12px;background:rgba(0,0,0,.2);white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;font:14px/1.5 inherit;font-family:inherit;user-select:all}

@@ -73,7 +73,8 @@
     }).catch(function () { return it; });
   }
 
-  function keep(file) { return slice(file, 0, file.size).then(function (b) { return new Blob([b], { type: file.type }); }); }
+  function keep(file) { return slice(file, 0, file.size).then(function (b) { return blob(b, file.type); }); }
+  function blob(bytes, type) { var b = new Blob([bytes], { type: type }); b.rawBytes = bytes; return b; } // store.js שולח את הבייטים עצמם
   function slice(file, start, end) {
     return new Promise(function (res, rej) {
       var r = new FileReader();
@@ -416,7 +417,7 @@
       return { key: fileKey(it, i), body: it.upload, type: shrunk ? it.upload.type || "image/jpeg" : (it.file.type || "application/octet-stream") };
     });
     if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
-    jobs.push({ key: sendState.folder + "/info.json", body: new Blob([JSON.stringify(info(list), null, 2)], { type: "application/json" }), type: "application/json" });
+    jobs.push({ key: sendState.folder + "/info.json", body: blob(new TextEncoder().encode(JSON.stringify(info(list), null, 2)), "application/json"), type: "application/json" });
 
     var total = jobs.reduce(function (s, j) { return s + j.body.size; }, 0) || 1;
     var doneBytes = jobs.reduce(function (s, j) { return s + (sendState.uploaded[j.key] ? j.body.size : 0); }, 0);
@@ -432,18 +433,50 @@
         if (DEMO || sendState.registered) return finished(list.length);
         // רושמים כל קובץ ברשימת הארכיון, וכך הוא מופיע מיד בדף הצפייה
         return registerWithRetry(list, 3).then(function () { sendState.registered = true; finished(list.length); })
-          .catch(function () { window.onbeforeunload = null; $("send-fail").hidden = false; });
+          .catch(function (e) { stuck("רישום ברשימה", e); });
       }
       var j = jobs[idx];
       putWithRetry(j, 3, function (loaded) { progress(loaded); }).then(function () {
         sendState.uploaded[j.key] = true; doneBytes += j.body.size; progress(0); next();
-      }).catch(function () {
-        window.onbeforeunload = null;
-        $("send-fail").hidden = false;
-      });
+      }).catch(function (e) { stuck("שליחת קובץ " + (idx + 1) + " מתוך " + jobs.length, e, j); });
     }
     progress(0);
     next();
+  }
+
+  // ---------- דיווח תקלה ----------
+  // כשההעלאה נתקעת: מה נתקע ואיפה, בלי שמות קבצים ובלי פרטים אישיים. נשמר לבדיקה, ואפשר גם להעתיק או לשלוח לאיתן.
+  var VERSION = "31.12-b";
+  function stuck(step, err, job) {
+    window.onbeforeunload = null;
+    var code = Math.random().toString(36).slice(2, 7).toUpperCase(), net = navigator.connection || {}, ask = navigator.storage && navigator.storage.estimate;
+    $("report").hidden = true; $("report-saved").hidden = true; $("report-copy").textContent = "להעתיק את פרטי התקלה";
+    $("send-fail").hidden = false;
+    var room = ask ? Promise.race([navigator.storage.estimate(), new Promise(function (r) { setTimeout(r, 1500); })]).catch(function () {}) : Promise.resolve();
+    return room.then(function (s) {
+      var text = [
+        "תקלה בהעלאה: " + CFG.siteName, "קוד: " + code, "זמן: " + new Date().toLocaleString("he-IL"), "שלב: " + step,
+        "שגיאה: " + (err && (err.message || err.name) || err) + (err && err.status ? " (" + err.status + ")" : "")
+      ].concat(job ? ["קובץ: " + job.type + ", " + job.body.size + " bytes"] : [], (STORE.log || []).map(function (l) {
+        return "- " + l.to + ": " + l.got + ", " + l.sent + "/" + l.size + ", " + l.ms + "ms";
+      }), [
+        "רשת: " + (navigator.onLine ? "מחובר" : "מנותק") + " " + [net.type, net.effectiveType, net.saveData ? "save-data" : ""].filter(Boolean).join(" "),
+        "מקום לדפדפן: " + (s && s.quota ? Math.round((s.quota - s.usage) / 1048576) + "MB" : "לא ידוע"),
+        "דפדפן: " + navigator.userAgent, "גרסה: " + VERSION
+      ]).join("\n");
+      $("report-text").textContent = text;
+      $("report-wa").href = "https://wa.me/" + (CFG.helpPhone || "") + "?text=" + encodeURIComponent(text);
+      $("report-copy").onclick = function () {
+        var b = this;
+        navigator.clipboard.writeText(text).then(function () { b.textContent = "הועתק"; }, function () {
+          $("report-more").open = true; getSelection().selectAllChildren($("report-text")); b.textContent = "סימנו את הטקסט, אפשר להעתיק";
+        });
+      };
+      $("report").hidden = false;
+      return AUTH.headers({ "Content-Type": "application/json", "Prefer": "return=minimal" }).then(function (h) {
+        return fetch(CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/problem_reports", { method: "POST", headers: h, body: JSON.stringify({ code: code, site: CFG.site || CFG.heroSite, report: text.slice(0, 4000) }) });
+      }).then(function (r) { $("report-saved").hidden = !r.ok; });
+    }).catch(function (e) { console.warn("report", e); });
   }
 
   function registerWithRetry(list, tries) {

@@ -6,7 +6,7 @@ const PORT = 8791, B = 'http://localhost:' + PORT, OUT = new URL('../.vercel/out
 process.env.SUPABASE_URL = B; const page_ = require(OUT + 'functions/page.func/index.cjs'), routes = JSON.parse(fs.readFileSync(OUT + 'config.json')).routes;
 const jwt = (e) => 'h.' + Buffer.from(JSON.stringify({ email: e, exp: 9999999999 })).toString('base64url') + '.s';
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.jpg': 'image/jpeg' };
-const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], why: [], files: new Map() };
+const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], reports: [], parts: [], why: [], files: new Map() };
 const siteOf = (p) => /^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p)?.[1];
 function api(u, m, body, h) {
   const e = (() => { try { return JSON.parse(Buffer.from(h.authorization.split('.')[1], 'base64url')).email; } catch { return null; } })(), boss = e === 'boss@x.co';
@@ -40,6 +40,8 @@ function api(u, m, body, h) {
   if (p === '/rest/v1/site_items') { if (m === 'POST') { for (const r of [].concat(body)) { assert.ok(isIn(siteOf(r.path)), r.path); S.items.push({ id: S.items.length + 1, status: 'approved', ...r }); } return [201]; } assert.ok(eq('site'), 'filter by site'); return [200, S.items.filter((x) => siteOf(x.path) === eq('site') && x.status === eq('status') && (!eq('type') || x.type === eq('type')))]; }
   if (p === '/rest/v1/site_removals') { if (m === 'POST') { S.removals.push({ id: 1, created_at: new Date().toISOString(), ...body }); return [201]; } assert.ok(eq('site')); return [200, S.removals.filter((x) => siteOf(x.path) === eq('site'))]; }
   if (p === '/rest/v1/site_members') { assert.ok(eq('site')); if (m === 'DELETE') { S.members = S.members.filter((x) => !(x.site === eq('site') && x.email === eq('email'))); return [204]; } return [200, S.members.filter((x) => x.site === eq('site'))]; }
+  if (p === '/rest/v1/problem_reports') { assert.ok(isIn(body.site)); S.reports.push(body); return [201]; }
+  if (S.block && p.startsWith('/storage/v1/object/sites/')) return [500, {}];
   if (p === '/storage/v1/object/sign/sites') return [200, body.paths.map((x) => ({ path: x, signedURL: S.files.has('sites/' + x) ? '/object/s/sites/' + x : null }))];
   if ((k = /^\/storage\/v1\/object\/((sites|site-heroes)\/.+)/.exec(p)) && m === 'POST') { assert.ok(k[2] === 'sites' ? isIn(siteOf(k[1].slice(6))) : boss); S.files.set(k[1], body); return [200, {}]; }
   throw new Error('unexpected ' + m + ' ' + u);
@@ -47,6 +49,7 @@ function api(u, m, body, h) {
 const errors = [];
 http.createServer(async (q, r) => {
   const ch = []; for await (const c of q) ch.push(c); const raw = Buffer.concat(ch), u = new URL(q.url, B);
+  if (u.pathname === '/up-parts') { const c = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(q.headers['content-range'] || ''); if (!c) return q.socket.destroy(); S.parts.push(raw); const end = +c[2] + 1 === +c[3]; S.ok = end; r.writeHead(end ? 200 : 308); return r.end(); }
   if (u.pathname === '/up') { r.writeHead(200); return r.end(); }
   if (/^\/(rest|auth|storage|functions)\//.test(u.pathname)) {
     try { const [code, out] = api(u, q.method, /json/.test(q.headers['content-type'] || '') && raw.length && !u.pathname.startsWith('/storage/v1/object/sites') ? JSON.parse(raw) : raw, q.headers);
@@ -117,6 +120,15 @@ const pickAndSend = async (f, change) => { await p.goto(B + '/givat-harel/'); aw
 await pickAndSend(tmp, () => fs.appendFileSync(tmp, 'x')); await p.waitForSelector('#screen-done:not([hidden])'); assert.deepEqual(S.why, ['net', 'net']); assert.equal(S.items.length, 2); assert.equal(S.files.get('sites/' + S.items[1].path).length, fs.statSync(img).size);
 // דרייב עובד: בלי מחסן רגיל ובלי דיווח
 S.drive = B + '/up'; S.ok = true; S.why.length = 0; await pickAndSend(img); await p.waitForSelector('#screen-done:not([hidden])'); assert.deepEqual(S.why, [null, null]); assert.equal(S.files.has('sites/' + S.items[2].path), false);
+// הרשת לא מעבירה קובץ שלם: עובר בחלקים, ומגיע זהה
+S.drive = B + '/up-parts'; S.ok = false; S.why.length = 0; await pickAndSend(img); await p.waitForSelector('#screen-done:not([hidden])'); assert.equal(S.why[0], 'net'); const sentAll = Buffer.concat(S.parts); assert.ok(sentAll.subarray(0, fs.statSync(img).size).equals(fs.readFileSync(img))); S.items.length = 3;
+// שום דרך לא עובדת: דיווח תקלה שנשמר, מועתק ונשלח בוואטסאפ, ואחרי שהרשת חוזרת ממשיכים
+S.drive = 'http://localhost:1/up'; S.ok = false; S.block = true; await pickAndSend(img); await p.waitForSelector('#report-saved:not([hidden])', { timeout: 30000 }); await shot(p, 'stuck');
+const rep = await p.textContent('#report-text'); assert.match(rep, /ארכיון גבעת הראל/); assert.match(rep, /drive: network/); assert.match(rep, /drive-parts: network/); assert.match(rep, /regular: 500/); assert.doesNotMatch(rep, /gazelle|@/);
+assert.equal(S.reports.length, 1); assert.equal(S.reports[0].report, rep); assert.equal(S.reports[0].site, 'givat-harel');
+await p.click('#report-copy'); await p.waitForFunction(() => document.querySelector('#report-copy').textContent === 'הועתק'); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), rep);
+const wa = new URL(await p.getAttribute('#report-wa', 'href')); assert.equal(wa.pathname, '/972527203300'); assert.equal(wa.searchParams.get('text'), rep);
+S.block = false; await p.click('#retry'); await p.waitForSelector('#screen-done:not([hidden])'); S.items.length = 3;
 // קובץ גדול שהטלפון כבר לא נותן לקרוא: הודעה ברורה ולא "משהו נתקע"
 fs.writeFileSync(tmp, Buffer.concat([fs.readFileSync(img), Buffer.alloc(2e6)])); await pickAndSend(tmp, () => fs.appendFileSync(tmp, 'x')); await p.waitForSelector('#unreadable:not([hidden])'); await shot(p, 'unreadable'); assert.equal(S.items.length, 3);
 S.drive = null; S.items.length = 1;
