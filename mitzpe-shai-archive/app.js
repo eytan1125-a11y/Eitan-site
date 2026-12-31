@@ -63,14 +63,17 @@
                hint: null, tooBig: isDoc && file.size > MAX_MB * 1024 * 1024,
                big: isVideo && file.size > MAX_MB * 1024 * 1024, // יוקטן לפני השליחה
                month: "", year: "" };
+    // קובץ קטן נקרא לזיכרון כבר עכשיו. באנדרואיד הטלפון עלול לסגור את הגישה אליו עד השליחה
+    var kept = !isVideo && file.size <= MAX_IMAGE_BYTES ? keep(file).then(function (b) { it.mem = b; }, function () {}) : Promise.resolve();
     // במסמכים אין תאריך צילום. רק שם קובץ, ואחרת שואלים.
-    return (isDoc ? Promise.resolve(nameDate(file.name)) : findDate(file, isVideo)).then(function (d) {
+    return kept.then(function () { return isDoc ? nameDate(file.name) : findDate(it.mem || file, isVideo, file.name); }).then(function (d) {
       if (d && d.date) { it.date = d.date; it.source = d.source; }
       else if (d && d.hint) { it.hint = d.hint; it.month = String(d.hint.m); it.year = String(d.hint.y); }
       return it;
     }).catch(function () { return it; });
   }
 
+  function keep(file) { return slice(file, 0, file.size).then(function (b) { return new Blob([b], { type: file.type }); }); }
   function slice(file, start, end) {
     return new Promise(function (res, rej) {
       var r = new FileReader();
@@ -80,7 +83,7 @@
     });
   }
 
-  function findDate(file, isVideo) {
+  function findDate(file, isVideo, name) {
     var head = 1024 * 1024;
     return slice(file, 0, head).then(function (buf) {
       var d = isVideo ? null : exifDate(buf);
@@ -91,11 +94,11 @@
         if (file.size > head) {
           return slice(file, Math.max(head, file.size - 2 * head), file.size).then(function (tail) {
             var t = mvhdDate(tail);
-            return t ? { date: t, source: "video" } : nameDate(file.name);
+            return t ? { date: t, source: "video" } : nameDate(name);
           });
         }
       }
-      return nameDate(file.name);
+      return nameDate(name);
     });
   }
 
@@ -207,6 +210,9 @@
     $("too-big").hidden = !big.length;
     if (big.length) $("too-big").textContent = (big.length === 1 ? "קובץ אחד גדול מדי" : big.length + " קבצים גדולים מדי") +
       " (עד " + MAX_MB + "MB לקובץ). " + (big.length === 1 ? "הוא לא יישלח בינתיים, אל תמחקו אותו מהטלפון." : "הם לא יישלחו בינתיים, אל תמחקו אותם מהטלפון.");
+    var lost = items.filter(function (x) { return x.unreadable; }).length;
+    $("unreadable").hidden = !lost;
+    $("unreadable").textContent = (lost === 1 ? "קובץ אחד לא נשלח, כי הטלפון לא נתן לנו לקרוא אותו." : lost + " קבצים לא נשלחו, כי הטלפון לא נתן לנו לקרוא אותם.") + " לחצו על \"בחירה מחדש\" ובחרו שוב. אם זה חוזר, פתחו קודם את התמונה בגלריה כדי שתרד לטלפון.";
     var vids = items.filter(function (x) { return x.big && !x.tooBig; }).length;
     $("will-shrink").hidden = !vids;
     $("will-shrink").textContent = (vids === 1 ? "סרטון אחד גדול מ-" : vids + " סרטונים גדולים מ-") + MAX_MB + "MB. נוריד קצת מהאיכות בטלפון לפני השליחה. זה יכול לקחת כמה דקות.";
@@ -316,14 +322,15 @@
     if (rec && rec.state === "recording") { $("voice-rec").click(); setTimeout(send, 300); return; }
     var stamp = localIso(new Date()).replace(/[:T]/g, "-");
     sendState = { folder: "inbox/" + (CFG.site ? CFG.site + "__" : "") + stamp + "_" + Math.random().toString(36).slice(2, 8), uploaded: {} };
+    items.forEach(function (x) { x.unreadable = false; }); // כל שליחה היא ניסיון חדש
     show("screen-sending");
     upload();
   }
 
-  function sendable() { return items.filter(function (x) { return !x.tooBig; }); }
+  function sendable() { return items.filter(function (x) { return !x.tooBig && !x.unreadable; }); }
 
   function fileKey(it, i) {
-    var ext = it.upload && it.upload !== it.file ? (it.isVideo ? "mp4" : "jpg") : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : it.isDoc ? "bin" : "jpg"])[1].toLowerCase();
+    var ext = it.upload && it.upload !== it.file && it.upload !== it.mem ? (it.isVideo ? "mp4" : "jpg") : (/\.([a-z0-9]{1,5})$/i.exec(it.file.name) || [, it.isVideo ? "mp4" : it.isDoc ? "bin" : "jpg"])[1].toLowerCase();
     return sendState.folder + "/" + String(i + 1).padStart(3, "0") + "." + ext;
   }
 
@@ -336,7 +343,7 @@
         var precise = !!it.date;
         return {
           stored_as: fileKey(it, i), original_name: it.file.name, original_size: it.file.size, type: it.file.type,
-          size: (it.upload || it.file).size, shrunk: !!(it.upload && it.upload !== it.file),
+          size: (it.upload || it.file).size, shrunk: !!(it.upload && it.upload !== it.file && it.upload !== it.mem),
           date: it.date, date_source: it.source,
           date_exact: precise,
           approx_month: precise ? null : (it.month ? +it.month : null),
@@ -365,9 +372,14 @@
 
   var MAX_IMAGE_BYTES = (CFG.maxImageMB || 1.5) * 1024 * 1024;
   function prepare(it) {
-    if (it.upload) return Promise.resolve();
+    if (it.upload || it.unreadable) return Promise.resolve();
+    // בודקים שהטלפון עדיין נותן לקרוא את הקובץ, לפני שמתחילים לשלוח
+    var small = !it.isVideo && it.file.size <= MAX_IMAGE_BYTES;
+    return (it.mem ? Promise.resolve() : small ? keep(it.file).then(function (b) { it.mem = b; }) : slice(it.file, Math.max(0, it.file.size - 1), it.file.size)).then(function () { return shrink(it); }, function (e) { console.warn("read", e); it.unreadable = true; });
+  }
+  function shrink(it) {
     if (it.big && !DEMO) return shrinkBig(it);
-    if (it.isVideo || it.isDoc || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.file; return Promise.resolve(); }
+    if (it.isVideo || it.isDoc || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.mem || it.file; return Promise.resolve(); }
     return createImageBitmap(it.file, { imageOrientation: "from-image" }).then(function (bmp) {
       var sides = [2560, 2048, 1600, 1280], qs = [0.85, 0.75, 0.65];
       var tries = [];
@@ -400,7 +412,7 @@
 
   function uploadPrepared(list) {
     var jobs = list.map(function (it, i) {
-      var shrunk = it.upload !== it.file;
+      var shrunk = it.upload !== it.file && it.upload !== it.mem;
       return { key: fileKey(it, i), body: it.upload, type: shrunk ? it.upload.type || "image/jpeg" : (it.file.type || "application/octet-stream") };
     });
     if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
@@ -482,8 +494,10 @@
 
   function leftOut() {
     var big = items.filter(function (x) { return x.tooBig; });
-    if (!big.length) return "";
-    return " " + (big.length === 1 ? "קובץ אחד היה גדול מדי ולא נשלח" : big.length + " קבצים היו גדולים מדי ולא נשלחו") + ". " + (big.length === 1 ? "אל תמחקו אותו מהטלפון." : "אל תמחקו אותם מהטלפון.");
+    var lost = items.filter(function (x) { return x.unreadable; }).length;
+    var more = lost ? " " + (lost === 1 ? "קובץ אחד לא נשלח, כי הטלפון לא נתן לנו לקרוא אותו. נסו לבחור אותו שוב." : lost + " קבצים לא נשלחו, כי הטלפון לא נתן לנו לקרוא אותם. נסו לבחור אותם שוב.") : "";
+    if (!big.length) return more;
+    return more + " " + (big.length === 1 ? "קובץ אחד היה גדול מדי ולא נשלח" : big.length + " קבצים היו גדולים מדי ולא נשלחו") + ". " + (big.length === 1 ? "אל תמחקו אותו מהטלפון." : "אל תמחקו אותם מהטלפון.");
   }
 
   function finished(n) {

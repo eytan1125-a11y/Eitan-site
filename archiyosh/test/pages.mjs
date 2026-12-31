@@ -6,7 +6,7 @@ const PORT = 8791, B = 'http://localhost:' + PORT, OUT = new URL('../.vercel/out
 process.env.SUPABASE_URL = B; const page_ = require(OUT + 'functions/page.func/index.cjs'), routes = JSON.parse(fs.readFileSync(OUT + 'config.json')).routes;
 const jwt = (e) => 'h.' + Buffer.from(JSON.stringify({ email: e, exp: 9999999999 })).toString('base64url') + '.s';
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.jpg': 'image/jpeg' };
-const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], files: new Map() };
+const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], why: [], files: new Map() };
 const siteOf = (p) => /^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p)?.[1];
 function api(u, m, body, h) {
   const e = (() => { try { return JSON.parse(Buffer.from(h.authorization.split('.')[1], 'base64url')).email; } catch { return null; } })(), boss = e === 'boss@x.co';
@@ -14,7 +14,12 @@ function api(u, m, body, h) {
   const p = u.pathname; let k;
   if (p === '/rest/v1/rpc/site_public') { const s = S.sites.find((x) => x.slug === body.p_site); return [200, s || null]; }
   if (p.startsWith('/auth/v1/settings')) return [200, { external: { google: true } }];
-  if (p.startsWith('/functions/v1/drive')) return p.endsWith('status') ? [200, { connected: false }] : [200, { urls: {} }];
+  if (p.startsWith('/functions/v1/drive')) {
+    if (p.endsWith('status')) return [200, S.drive ? { connected: true, maxFileMB: 100 } : { connected: false }];
+    if (p.endsWith('start')) return [200, { url: S.drive }];
+    if (p.endsWith('finish')) { S.why.push(q.get('why')); return S.ok ? [200, { ok: true }] : [409, { error: 'not_uploaded' }]; }
+    return [200, { urls: {} }];
+  }
   if (p.startsWith('/storage/v1/object/public/')) return [200, S.files.get(p.slice(26))];
   if (p.startsWith('/storage/v1/object/s/')) return [200, S.files.get(p.slice(21))];
   if (!e) return [401, {}];
@@ -42,6 +47,7 @@ function api(u, m, body, h) {
 const errors = [];
 http.createServer(async (q, r) => {
   const ch = []; for await (const c of q) ch.push(c); const raw = Buffer.concat(ch), u = new URL(q.url, B);
+  if (u.pathname === '/up') { r.writeHead(200); return r.end(); }
   if (/^\/(rest|auth|storage|functions)\//.test(u.pathname)) {
     try { const [code, out] = api(u, q.method, /json/.test(q.headers['content-type'] || '') && raw.length && !u.pathname.startsWith('/storage/v1/object/sites') ? JSON.parse(raw) : raw, q.headers);
       r.writeHead(code, { 'content-type': Buffer.isBuffer(out) ? 'image/jpeg' : 'application/json' }); return r.end(Buffer.isBuffer(out) ? out : out === undefined ? '' : JSON.stringify(out)); }
@@ -104,6 +110,16 @@ if (SHOTS) await p.locator('#dupes-card').screenshot({ path: path.join(SHOTS, 'd
 await p.getByText('להחזיר').click(); await p.waitForFunction(() => !document.querySelector('.dupe.down')); assert.equal(S.items[1].status, 'approved');
 await p.click('text=להשאיר את שתיהן'); await p.waitForSelector('#dupes .ok-msg'); await p.click('#dupes-again'); await p.waitForFunction(() => /לא מצאנו/.test(document.querySelector('#dupes-msg').textContent)); assert.equal(S.prints.length, 3);
 S.items.length = 1;
+
+// הטלפון לא מגיע לדרייב: אחרי שני ניסיונות הקבצים הולכים למחסן הרגיל. הקובץ נקרא בבחירה, אז לא אכפת לנו שהוא השתנה מאז
+S.drive = 'http://localhost:1/up'; const tmp = path.join(fs.mkdtempSync('/tmp/up-'), 'a.jpg'); fs.copyFileSync(img, tmp);
+const pickAndSend = async (f, change) => { await p.goto(B + '/givat-harel/'); await p.setInputFiles('#file-input', f); await p.waitForSelector('#consent-btn'); await p.selectOption('#dates select[aria-label="שנה"]', '2024').catch(() => {}); if (change) change(); await p.click('#consent-btn'); await p.click('#send'); };
+await pickAndSend(tmp, () => fs.appendFileSync(tmp, 'x')); await p.waitForSelector('#screen-done:not([hidden])'); assert.deepEqual(S.why, ['net', 'net']); assert.equal(S.items.length, 2); assert.equal(S.files.get('sites/' + S.items[1].path).length, fs.statSync(img).size);
+// דרייב עובד: בלי מחסן רגיל ובלי דיווח
+S.drive = B + '/up'; S.ok = true; S.why.length = 0; await pickAndSend(img); await p.waitForSelector('#screen-done:not([hidden])'); assert.deepEqual(S.why, [null, null]); assert.equal(S.files.has('sites/' + S.items[2].path), false);
+// קובץ גדול שהטלפון כבר לא נותן לקרוא: הודעה ברורה ולא "משהו נתקע"
+fs.writeFileSync(tmp, Buffer.concat([fs.readFileSync(img), Buffer.alloc(2e6)])); await pickAndSend(tmp, () => fs.appendFileSync(tmp, 'x')); await p.waitForSelector('#unreadable:not([hidden])'); await shot(p, 'unreadable'); assert.equal(S.items.length, 3);
+S.drive = null; S.items.length = 1;
 
 // תמונת רקע מהארכיון: רק איתן, עם אישור ואפשרות לחזור
 const was = S.sites[2].hero; await p.goto(B + '/givat-harel/archive/'); await p.click('.cell'); await p.click('#bg-open'); await shot(p, 'bg'); await p.click('#bg-cancel'); assert.equal(S.sites[2].hero, was);

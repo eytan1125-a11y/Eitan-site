@@ -5,7 +5,7 @@
   var CFG = window.ARCHIVE_CONFIG || {}, AUTH = window.ArchiveAuth;
   var base = (CFG.supabaseUrl || "").replace(/\/$/, ""), fn = CFG.driveFn ? base + "/functions/v1/" + CFG.driveFn : null;
   var S = window.ArchiveStore = {};
-  var st = null;
+  var st = null, SMALL = 50 * 1024 * 1024; // הגבול לקובץ ב-Supabase
 
   S.drive = function (action, body) {
     return AUTH.headers(body ? { "Content-Type": "application/json" } : {}).then(function (h) {
@@ -51,17 +51,22 @@
     return S.drive("start", { path: path, size: body.size, type: type }).then(function (s) {
       if (s.done) return;
       // הקובץ עצמו הולך ישר לדרייב. גם אם התשובה הלכה לאיבוד בדרך, finish בודק מול דרייב אם הוא הגיע
-      return send("PUT", s.url, { "Content-Type": type }, body, onProgress).catch(function () {})
-        .then(function () { return S.drive("finish", { path: path }); });
+      // why נרשם ביומן של הפונקציה, כדי שנדע למה קובץ לא הגיע
+      return send("PUT", s.url, { "Content-Type": type }, body, onProgress).catch(function () { return "net"; })
+        .then(function (why) { return S.drive("finish" + (why === 200 || why === 201 ? "" : "?why=" + why), { path: path }); });
     });
   }
 
+  var missed = {}, direct = true; // הטלפון לא מצליח להגיע לדרייב: עוברים למחסן הרגיל
   S.put = function (path, body, type, onProgress) {
     return S.status().then(function (s) {
-      if (!s.connected) return putSupabase(path, body, type, onProgress);
+      if (!s.connected || !direct && body.size <= SMALL) return putSupabase(path, body, type, onProgress);
       return putDrive(path, body, type, onProgress).catch(function (e) {
         // דרייב מלא או התנתק: שומרים במחסן הישן, ואיתן יכול להעביר אחר כך
         if (e.status === 503 || e.status === 507) return putSupabase(path, body, type, onProgress);
+        // הקובץ לא הגיע לדרייב פעמיים (רשת, VPN או חסימה בטלפון): שולחים דרך המחסן הרגיל
+        if (e.message === "not_uploaded" && body.size <= SMALL && (missed[path] = (missed[path] || 0) + 1) > 1)
+          return putSupabase(path, body, type, onProgress).then(function () { direct = false; });
         throw e;
       });
     });
