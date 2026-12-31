@@ -381,9 +381,12 @@
   function shrink(it) {
     if (it.big && !DEMO) return shrinkBig(it);
     if (it.isVideo || it.isDoc || it.file.size <= MAX_IMAGE_BYTES || !window.createImageBitmap) { it.upload = it.mem || it.file; return Promise.resolve(); }
-    return createImageBitmap(it.file, { imageOrientation: "from-image" }).then(function (bmp) {
-      var sides = [2560, 2048, 1600, 1280], qs = [0.85, 0.75, 0.65];
-      var tries = [];
+    return smaller(it.file, MAX_IMAGE_BYTES, [2560, 2048, 1600, 1280]).then(function (b) { it.upload = b || it.file; }).catch(function () { it.upload = it.file; });
+  }
+  // תמונה קטנה יותר, הראשונה שנכנסת במשקל המבוקש
+  function smaller(file, max, sides) {
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var qs = [0.85, 0.75, 0.65], tries = [];
       sides.forEach(function (side) { qs.forEach(function (q) { tries.push([side, q]); }); });
       function attempt(k) {
         var side = tries[k][0], q = tries[k][1];
@@ -391,14 +394,26 @@
         var c = document.createElement("canvas");
         c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
         c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-        return new Promise(function (res) { c.toBlob(res, "image/jpeg", q); }).then(function (blob) {
-          if (blob && blob.size <= MAX_IMAGE_BYTES) return blob;
-          if (k + 1 < tries.length) return attempt(k + 1);
-          return blob;
+        return new Promise(function (res) { c.toBlob(res, "image/jpeg", q); }).then(function (b) {
+          return b && b.size <= max || k + 1 >= tries.length ? b : attempt(k + 1);
         });
       }
-      return attempt(0).then(function (blob) { it.upload = blob || it.file; if (bmp.close) bmp.close(); });
-    }).catch(function () { it.upload = it.file; });
+      return attempt(0).then(function (b) { if (bmp.close) bmp.close(); return b; });
+    });
+  }
+  // השליחה נחתכה: מקטינים את התמונה עוד קצת ומנסים שוב. בטלפון של איתן (31.12.2026) 1.25MB נחתכו ו-0.6MB עברו.
+  // התאריך כבר נקרא מהמקור ונשמר בנפרד
+  var LIGHT = 700 * 1024;
+  function lighten(j) {
+    var it = j.it;
+    if (DEMO || !it || it.isVideo || it.isDoc || it.light || j.body.size <= LIGHT || !window.createImageBitmap || !navigator.onLine) return Promise.resolve();
+    it.light = true;
+    var make = function (src) { return smaller(src, LIGHT, [2048, 1600, 1280]); };
+    return make(it.file).catch(function () { return make(it.upload); }).then(function (b) {
+      if (!b || b.size >= j.body.size) return;
+      it.upload = b;
+      j.body = b; j.type = "image/jpeg"; j.key = fileKey(it, j.i);
+    }).catch(function (e) { console.warn("lighten", e); });
   }
 
   function shrinkBig(it) {
@@ -414,10 +429,12 @@
   function uploadPrepared(list) {
     var jobs = list.map(function (it, i) {
       var shrunk = it.upload !== it.file && it.upload !== it.mem;
-      return { key: fileKey(it, i), body: it.upload, type: shrunk ? it.upload.type || "image/jpeg" : (it.file.type || "application/octet-stream") };
+      return { it: it, i: i, key: fileKey(it, i), body: it.upload, type: shrunk ? it.upload.type || "image/jpeg" : (it.file.type || "application/octet-stream") };
     });
     if (voice) jobs.push({ key: sendState.folder + "/voice" + voiceExt(), body: voice, type: voice.type });
-    jobs.push({ key: sendState.folder + "/info.json", body: blob(new TextEncoder().encode(JSON.stringify(info(list), null, 2)), "application/json"), type: "application/json" });
+    var infoJob = { key: sendState.folder + "/info.json", type: "application/json" };
+    var writeInfo = function () { infoJob.body = blob(new TextEncoder().encode(JSON.stringify(info(list), null, 2)), "application/json"); };
+    writeInfo(); jobs.push(infoJob);
 
     var total = jobs.reduce(function (s, j) { return s + j.body.size; }, 0) || 1;
     var doneBytes = jobs.reduce(function (s, j) { return s + (sendState.uploaded[j.key] ? j.body.size : 0); }, 0);
@@ -436,7 +453,8 @@
           .catch(function (e) { stuck("רישום ברשימה", e); });
       }
       var j = jobs[idx];
-      putWithRetry(j, 3, function (loaded) { progress(loaded); }).then(function () {
+      if (j === infoJob) writeInfo(); // אולי תמונה הוקטנה בדרך
+      put(j, progress).catch(function () { return lighten(j).then(function () { return putWithRetry(j, 3, progress); }); }).then(function () {
         sendState.uploaded[j.key] = true; doneBytes += j.body.size; progress(0); next();
       }).catch(function (e) { stuck("שליחת קובץ " + (idx + 1) + " מתוך " + jobs.length, e, j); });
     }
@@ -446,7 +464,7 @@
 
   // ---------- דיווח תקלה ----------
   // כשההעלאה נתקעת: מה נתקע ואיפה, בלי שמות קבצים ובלי פרטים אישיים. נשמר לבדיקה, ואפשר גם להעתיק או לשלוח לאיתן.
-  var VERSION = "31.12-b";
+  var VERSION = "31.12-c";
   function stuck(step, err, job) {
     window.onbeforeunload = null;
     var code = Math.random().toString(36).slice(2, 7).toUpperCase(), net = navigator.connection || {}, ask = navigator.storage && navigator.storage.estimate;

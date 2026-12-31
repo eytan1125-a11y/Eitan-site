@@ -6,7 +6,7 @@ const PORT = 8791, B = 'http://localhost:' + PORT, OUT = new URL('../.vercel/out
 process.env.SUPABASE_URL = B; const page_ = require(OUT + 'functions/page.func/index.cjs'), routes = JSON.parse(fs.readFileSync(OUT + 'config.json')).routes;
 const jwt = (e) => 'h.' + Buffer.from(JSON.stringify({ email: e, exp: 9999999999 })).toString('base64url') + '.s';
 const MIME = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.jpg': 'image/jpeg' };
-const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], reports: [], parts: [], why: [], files: new Map() };
+const S = { sites: [{ slug: 'mitzpe-shai', name: 'ארכיון מצפה שי', url: 'https://mitzpe.example', hero: null }, { slug: 'nisayon', name: 'נסיון', url: 'https://nisayon.example', hero: null }], members: [], items: [], removals: [], prints: [], reports: [], parts: [], sizes: [], why: [], files: new Map() };
 const siteOf = (p) => /^inbox\/([a-z][a-z0-9-]{1,30})__/.exec(p)?.[1];
 function api(u, m, body, h) {
   const e = (() => { try { return JSON.parse(Buffer.from(h.authorization.split('.')[1], 'base64url')).email; } catch { return null; } })(), boss = e === 'boss@x.co';
@@ -49,6 +49,7 @@ function api(u, m, body, h) {
 const errors = [];
 http.createServer(async (q, r) => {
   const ch = []; for await (const c of q) ch.push(c); const raw = Buffer.concat(ch), u = new URL(q.url, B);
+  if (u.pathname === '/up-small') { S.sizes.push(raw.length); if (raw.length > 750e3) { S.ok = false; return q.socket.destroy(); } S.ok = true; S.last = raw; r.writeHead(200); return r.end(); }
   if (u.pathname === '/up-parts') { const c = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(q.headers['content-range'] || ''); if (!c) return q.socket.destroy(); S.parts.push(raw); const end = +c[2] + 1 === +c[3]; S.ok = end; r.writeHead(end ? 200 : 308); return r.end(); }
   if (u.pathname === '/up') { r.writeHead(200); return r.end(); }
   if (/^\/(rest|auth|storage|functions)\//.test(u.pathname)) {
@@ -122,6 +123,10 @@ await pickAndSend(tmp, () => fs.appendFileSync(tmp, 'x')); await p.waitForSelect
 S.drive = B + '/up'; S.ok = true; S.why.length = 0; await pickAndSend(img); await p.waitForSelector('#screen-done:not([hidden])'); assert.deepEqual(S.why, [null, null]); assert.equal(S.files.has('sites/' + S.items[2].path), false);
 // הרשת לא מעבירה קובץ שלם: עובר בחלקים, ומגיע זהה
 S.drive = B + '/up-parts'; S.ok = false; S.why.length = 0; await pickAndSend(img); await p.waitForSelector('#screen-done:not([hidden])'); assert.equal(S.why[0], 'net'); const sentAll = Buffer.concat(S.parts); assert.ok(sentAll.subarray(0, fs.statSync(img).size).equals(fs.readFileSync(img))); S.items.length = 3;
+// תמונה כבדה נחתכת: האתר מקטין לבד ומנסה שוב, והתאריך נשמר
+const heavy = path.join(path.dirname(tmp), 'IMG_20200228_131526.jpg'); fs.writeFileSync(heavy, Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 2400; c.height = 1350; const g = c.getContext('2d'); for (let x = 0; x < 2400; x += 12) for (let y = 0; y < 1350; y += 12) { g.fillStyle = `hsl(${Math.random() * 360} 40% 50%)`; g.fillRect(x, y, 12, 12); } return c.toDataURL('image/jpeg', 0.95).split(',')[1]; }), 'base64'));
+S.drive = B + '/up-small'; S.ok = false; S.why.length = 0; await pickAndSend(heavy); await p.waitForSelector('#screen-done:not([hidden])'); const light = S.sizes.at(-2); assert.ok(S.sizes[0] > 750e3 && light <= 700 * 1024, String(S.sizes)); /* הדפדפן לפעמים חוזר לבד על חיבור שנסגר, אז לא סופרים */ assert.deepEqual(S.why, ['net', null, null]);
+assert.equal(S.items.at(-1).date, '2020-02-28'); const inf = JSON.parse(S.last); assert.equal(inf.files[0].size, light); assert.equal(inf.files[0].shrunk, true); S.items.length = 3;
 // שום דרך לא עובדת: דיווח תקלה שנשמר, מועתק ונשלח בוואטסאפ, ואחרי שהרשת חוזרת ממשיכים
 S.drive = 'http://localhost:1/up'; S.ok = false; S.block = true; await pickAndSend(img); await p.waitForSelector('#report-saved:not([hidden])', { timeout: 30000 }); await shot(p, 'stuck');
 const rep = await p.textContent('#report-text'); assert.match(rep, /ארכיון גבעת הראל/); assert.match(rep, /drive: network/); assert.match(rep, /drive-parts: network/); assert.match(rep, /regular: 500/); assert.doesNotMatch(rep, /gazelle|@/);

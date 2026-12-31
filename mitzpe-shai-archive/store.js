@@ -94,15 +94,16 @@
     });
   }
 
-  var missed = {}, direct = true; // הטלפון לא מצליח להגיע לדרייב: עוברים למחסן הרגיל
+  var missed = {}, direct = true; // missed לפי נתיב וגודל, כי תמונה שהוקטנה מתחילה מחדש. // הטלפון לא מצליח להגיע לדרייב: עוברים למחסן הרגיל
   S.put = function (path, body, type, onProgress) {
+    var id = path + ":" + body.size;
     return S.status().then(function (s) {
       if (!s.connected || !direct && body.size <= SMALL) return putSupabase(path, body, type, onProgress);
-      return putDrive(path, body, type, onProgress, missed[path] > 0).catch(function (e) {
+      return putDrive(path, body, type, onProgress, missed[id] > 0).catch(function (e) {
         // דרייב מלא או התנתק: שומרים במחסן הישן, ואיתן יכול להעביר אחר כך
         if (e.status === 503 || e.status === 507) return putSupabase(path, body, type, onProgress);
         // הקובץ לא הגיע לדרייב, לא שלם ולא בחלקים: שולחים דרך המחסן הרגיל
-        if (e.message === "not_uploaded" && body.size <= SMALL && (missed[path] = (missed[path] || 0) + 1) > 1)
+        if (e.message === "not_uploaded" && body.size <= SMALL && (missed[id] = (missed[id] || 0) + 1) > 1)
           return putSupabase(path, body, type, onProgress).then(function () { direct = false; });
         throw e;
       });
