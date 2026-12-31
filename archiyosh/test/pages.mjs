@@ -146,6 +146,8 @@ await p.click('#bg-undo'); await p.waitForSelector('#bg-open:not([hidden])'); as
 
 // בלי כניסה, קישור שגוי, ואתר שיושב בכתובת אחרת
 let n = await as(null); await n.goto(B + '/givat-harel/'); await n.waitForSelector('#g-google:not([hidden])'); await shot(n, 'gate');
+const [pv] = await Promise.all([n.waitForEvent('popup'), n.click('.gate-privacy a')]); await pv.waitForLoadState(); assert.equal(new URL(pv.url()).pathname, '/givat-harel/privacy');
+const pt = await pv.textContent('main'); assert.match(pt, /ארכיון גבעת הראל/); assert.match(pt, /archiyosh@gmail\.com/); assert.match(pt, /מחוץ לישראל/); await shot(pv, 'privacy'); await pv.close();
 assert.equal((await fetch(B + '/nothing/')).status, 404); assert.equal((await fetch(B + '/mitzpe-shai/archive/', { redirect: 'manual' })).headers.get('location'), 'https://mitzpe.example/archive/');
 S.sites[0].hero = 'mitzpe-shai-1.jpg'; assert.match((await fetch(B + '/mitzpe-shai/hero.jpg', { redirect: 'manual' })).headers.get('location'), /site-heroes\/mitzpe-shai-1\.jpg$/);
 

@@ -89,7 +89,9 @@
       '<form id="g-mail" class="gate-mail"><label for="g-email">קבלת קישור כניסה למייל</label>' +
       '<input id="g-email" type="email" inputmode="email" autocomplete="email" placeholder="הכתובת שלך" required>' +
       '<button type="submit" class="gate-btn">שליחת קישור</button></form>' +
-      '<div id="g-msg" class="gate-msg"></div>';
+      '<div id="g-msg" class="gate-msg"></div>' +
+      (CFG.central ? '' : '<p class="gate-privacy">בכניסה נשמרים המייל, השם ותמונת הפרופיל שלך, ' + (CFG.openToAll ? 'כדי לאפשר את הכניסה' : 'כדי לדעת מי מורשה') +
+        '. <a href="' + root + '/privacy" target="_blank" rel="noopener">פרטיות ותנאי שימוש</a></p>');
     c.querySelector("#g-text").textContent = CFG.loginText || "הארכיון פתוח רק לאנשים שאיתן הוסיף לרשימה. נכנסים פעם אחת, והטלפון זוכר.";
     var m = c.querySelector("#g-msg"); m.textContent = msg || "";
     // כל עוד Google לא הופעל ב-Supabase, מסתירים את הכפתור (אחרת מקבלים דף שגיאה)
