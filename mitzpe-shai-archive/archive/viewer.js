@@ -21,7 +21,7 @@
       list = all;
       render();
     }).catch(function () {
-      $("timeline").innerHTML = '<div class="empty">לא הצלחנו לטעון את הארכיון. נסו שוב עוד מעט.</div>';
+      $("timeline").innerHTML = '<div class="empty" role="alert">לא הצלחנו לטעון את הארכיון. נסו שוב עוד מעט.</div>';
     });
 
   function loadLive() {
@@ -65,6 +65,7 @@
     return parts.join(", ") || "עוד אין פריטים";
   }
 
+  var KIND = { image: "תמונה", video: "סרטון", document: "מסמך", chat: "צ'אט" };
   function render() {
     var tl = $("timeline"); tl.innerHTML = "";
     $("summary").textContent = summary(all);
@@ -72,9 +73,9 @@
     var lastY = null, lastM = null, grid = null;
     list.forEach(function (it, i) {
       var y = year(it), m = month(it);
-      if (y !== lastY) { tl.appendChild(el("div", "year", String(y))); lastY = y; lastM = null; }
-      if (m !== lastM) { tl.appendChild(el("div", "month", m)); grid = el("div", "grid"); tl.appendChild(grid); lastM = m; }
-      var b = el("button", "cell"); b.type = "button"; b.setAttribute("aria-label", (it.title ? it.title + ", " : "") + dateText(it));
+      if (y !== lastY) { tl.appendChild(el("h2", "year", String(y))); lastY = y; lastM = null; }
+      if (m !== lastM) { tl.appendChild(el("h3", "month", m)); grid = el("div", "grid"); tl.appendChild(grid); lastM = m; }
+      var b = el("button", "cell"); b.type = "button"; b.setAttribute("aria-label", [KIND[it.type] || "פריט", it.title, dateText(it), it.note].filter(Boolean).join(", "));
       if (it.type === "video") { var v = document.createElement("video"); v.src = it.src + "#t=0.1"; v.muted = true; v.preload = "metadata"; v.playsInline = true; b.appendChild(v); b.appendChild(el("span", "play", "▶")); }
       else if (it.type === "document") { var d = el("div", "doc"); d.appendChild(el("b", "", "📄")); d.appendChild(el("span", "", it.title || "מסמך")); b.appendChild(d); }
       else if (it.type === "chat") { var c = el("div", "chatcell"); c.appendChild(el("b", "", "💬")); c.appendChild(el("span", "", it.title || "צ'אט")); b.appendChild(c); }
@@ -97,7 +98,7 @@
   }
   function search() {
     var q = $("q").value.trim(), seq = ++qSeq;
-    if (!q) { list = all; $("q-info").hidden = true; render(); return; }
+    if (!q) { list = all; $("say").textContent = ""; $("q-info").hidden = true; render(); return; }
     var server = LIVE ? AUTH.rpc(CFG.searchFn || "search_archive", CFG.site ? { p_site: CFG.site, q: q } : { q: q }).catch(function () { return []; }) : Promise.resolve([]);
     server.then(function (paths) {
       if (seq !== qSeq) return;
@@ -106,6 +107,7 @@
       list = all.filter(function (it) { return hit[it.path] || localMatch(it, q); });
       $("q-info").textContent = list.length ? "נמצאו " + list.length : "";
       $("q-info").hidden = !list.length;
+      $("say").textContent = list.length ? "נמצאו " + list.length : "לא נמצא כלום";
       render();
     });
   }
@@ -113,7 +115,7 @@
   // ---------- צפייה ----------
   function open(i) {
     cur = i; var it = list[i], media = $("media"); media.innerHTML = ""; media.className = "media";
-    if (it.type === "video") { var v = document.createElement("video"); v.src = it.src; v.controls = true; v.playsInline = true; media.appendChild(v); }
+    if (it.type === "video") { var v = document.createElement("video"); v.src = it.src; v.controls = true; v.setAttribute("aria-label", it.note || "סרטון בלי תיאור"); v.playsInline = true; media.appendChild(v); }
     else if (it.type === "document") {
       var box = el("div", "doc-open"); box.appendChild(el("div", "icon", "📄")); box.appendChild(el("div", "name", it.title || "מסמך"));
       var a = el("a", "", "פתיחת המסמך"); a.href = it.src; a.target = "_blank"; a.rel = "noopener"; box.appendChild(a);
@@ -127,7 +129,7 @@
         window.WhatsAppChat.render(box, data);
       }).catch(function () { media.innerHTML = ""; media.appendChild(el("div", "empty", "לא הצלחנו לטעון את השיחה")); });
     }
-    else { var im = document.createElement("img"); im.src = it.src; im.alt = it.note || ""; media.appendChild(im); }
+    else { var im = document.createElement("img"); im.src = it.src; im.alt = it.note || "תמונה בלי תיאור"; media.appendChild(im); }
     $("v-date").textContent = (it.title && it.type !== "image" ? it.title + " · " : "") + dateText(it);
     $("v-note").textContent = it.note || "";
     $("v-name").textContent = it.name ? "שלח/ה: " + it.name : "";
@@ -135,14 +137,21 @@
     $("rm-open").hidden = !(LIVE && it.path); $("rm-form").hidden = true; $("rm-done").hidden = true; $("rm-err").hidden = true;
     bgReset(it);
     $("prev").disabled = i === 0; $("next").disabled = i === list.length - 1;
+    var fresh = $("viewer").hidden, lost = document.activeElement && document.activeElement.disabled;
     $("viewer").hidden = false; document.body.style.overflow = "hidden";
+    // המקלדת וקורא המסך עוברים לתמונה, והדף שמאחור ננעל עד הסגירה
+    document.querySelector("main").inert = true;
+    if (fresh || lost) $("close").focus();
   }
-  function close() { $("viewer").hidden = true; $("media").innerHTML = ""; $("v-voice").pause(); document.body.style.overflow = ""; }
+  function close() { $("viewer").hidden = true; $("media").innerHTML = ""; $("v-voice").pause(); document.body.style.overflow = "";
+    document.querySelector("main").inert = false;
+    var cell = document.querySelectorAll(".cell")[cur]; if (cell) cell.focus(); // חוזרים לתמונה שממנה יצאנו
+  }
   $("close").onclick = close;
 
   // בקשה להסרה: נשמרת אצל איתן. רק הוא מחליט ומסיר.
   $("rm-open").onclick = function () { $("rm-open").hidden = true; $("rm-form").hidden = false; $("rm-reason").focus(); };
-  $("rm-cancel").onclick = function () { $("rm-form").hidden = true; $("rm-open").hidden = false; };
+  $("rm-cancel").onclick = function () { $("rm-form").hidden = true; $("rm-open").hidden = false; $("rm-open").focus(); };
   $("rm-form").onsubmit = function (e) {
     e.preventDefault();
     var it = list[cur], btn = $("rm-send");
@@ -154,7 +163,7 @@
       });
     }).then(function (r) {
       if (!r.ok) throw new Error(r.status);
-      $("rm-form").hidden = true; $("rm-done").hidden = false;
+      $("rm-form").hidden = true; $("rm-done").hidden = false; $("rm-done").focus();
       $("rm-reason").value = ""; $("rm-contact").value = "";
     }).catch(function () { $("rm-err").hidden = false; }).then(function () { btn.disabled = false; });
   };
@@ -186,8 +195,8 @@
       });
   }
   $("bg-sub").textContent = "היא תופיע גם במסך הכניסה" + (CFG.site ? " ובתצוגה המקדימה בוואטסאפ" : "") + ", אז גם מי שלא ברשימה יראה אותה.";
-  $("bg-open").onclick = function () { $("bg-open").hidden = $("bg-done").hidden = true; $("bg-form").hidden = false; };
-  $("bg-cancel").onclick = function () { $("bg-form").hidden = true; $("bg-open").hidden = false; };
+  $("bg-open").onclick = function () { $("bg-open").hidden = $("bg-done").hidden = true; $("bg-form").hidden = false; $("bg-save").focus(); };
+  $("bg-cancel").onclick = function () { $("bg-form").hidden = true; $("bg-open").hidden = false; $("bg-open").focus(); };
   $("bg-save").onclick = function () {
     var it = list[cur], seq = bgSeq, name = SITE + "-" + Date.now() + ".jpg", before, shown = document.querySelector("[data-hero]").src;
     $("bg-save").disabled = $("bg-cancel").disabled = true; bgSay("מחליפים…");
@@ -197,7 +206,7 @@
     }).then(function (r) { if (!r.ok) throw new Error(r.status); return bgRow("PATCH", { hero: name }); }).then(function () {
       bgShow(base + "/storage/v1/object/public/site-heroes/" + name);
       if (seq !== bgSeq) return; // כבר עברו לתמונה אחרת
-      $("bg-form").hidden = true; $("bg-undo").hidden = false; bgSay("זו תמונת הרקע עכשיו.");
+      $("bg-form").hidden = true; $("bg-undo").hidden = false; $("bg-undo").focus(); bgSay("זו תמונת הרקע עכשיו.");
       $("bg-undo").onclick = function () {
         var u = this; u.disabled = true;
         bgRow("PATCH", { hero: before }).then(function () { bgShow(shown); if (seq === bgSeq) { u.hidden = true; $("bg-open").hidden = false; bgSay("התמונה הקודמת חזרה."); $("bg-save").disabled = $("bg-cancel").disabled = false; } })

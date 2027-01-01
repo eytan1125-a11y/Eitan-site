@@ -71,7 +71,7 @@
   // ---------- מסכים ----------
   function gate() {
     var old = document.getElementById("gate"); if (old) old.remove();
-    var g = document.createElement("div"); g.id = "gate"; g.className = "gate";
+    var g = document.createElement("div"); g.id = "gate"; g.className = "gate"; g.setAttribute("role", "main");
     g.innerHTML = '<img class="gate-hero" alt=""><div class="gate-body"><h1 class="gate-title"></h1><div class="gate-content"></div></div>';
     g.querySelector(".gate-hero").src = heroSrc;
     g.querySelector(".gate-title").textContent = CFG.siteName || "הארכיון";
@@ -89,9 +89,9 @@
       '<form id="g-mail" class="gate-mail"><label for="g-email">קבלת קישור כניסה למייל</label>' +
       '<input id="g-email" type="email" inputmode="email" autocomplete="email" placeholder="הכתובת שלך" required>' +
       '<button type="submit" class="gate-btn">שליחת קישור</button></form>' +
-      '<div id="g-msg" class="gate-msg"></div>' +
+      '<div id="g-msg" class="gate-msg" role="status"></div>' +
       (CFG.central ? '' : '<p class="gate-privacy">בכניסה נשמרים המייל, השם ותמונת הפרופיל שלך, ' + (CFG.openToAll ? 'כדי לאפשר את הכניסה' : 'כדי לדעת מי מורשה') +
-        '. <a href="' + root + '/privacy" target="_blank" rel="noopener">פרטיות ותנאי שימוש</a></p>');
+        '. <a href="' + root + '/privacy" target="_blank" rel="noopener">פרטיות ותנאי שימוש</a> · <a href="' + root + '/accessibility" target="_blank" rel="noopener">הצהרת נגישות</a></p>');
     c.querySelector("#g-text").textContent = CFG.loginText || "הארכיון פתוח רק לאנשים שאיתן הוסיף לרשימה. נכנסים פעם אחת, והטלפון זוכר.";
     var m = c.querySelector("#g-msg"); m.textContent = msg || "";
     // כל עוד Google לא הופעל ב-Supabase, מסתירים את הכפתור (אחרת מקבלים דף שגיאה)

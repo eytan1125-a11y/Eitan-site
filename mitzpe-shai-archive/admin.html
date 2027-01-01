@@ -34,10 +34,10 @@
       <section class="card" data-members>
         <h2>הוספת אנשים</h2>
         <p class="sub">הדביקו כאן כתובות מייל, כמה שרוצים. אפשר להעתיק רשימה שלמה מוואטסאפ, מאקסל או ממייל, עם שמות ופסיקים באמצע. אנחנו נמצא את הכתובות לבד.</p>
-        <textarea id="paste" rows="6" dir="ltr" placeholder="dana@gmail.com, yossi@walla.co.il&#10;..."></textarea>
+        <textarea id="paste" aria-label="כתובות מייל להוספה" rows="6" dir="ltr" placeholder="dana@gmail.com, yossi@walla.co.il&#10;..."></textarea>
         <div id="paste-count" class="sub"></div>
         <button type="button" id="add" class="btn-main">הוספה לרשימה</button>
-        <div id="add-msg" class="ok-msg" hidden></div>
+        <div id="add-msg" class="ok-msg" role="status" hidden></div>
       </section>
 
       <section class="card" id="drive-card" hidden>
@@ -69,7 +69,7 @@
 
       <section class="card" data-members>
         <h2>מי ברשימה <span id="m-count" class="count"></span></h2>
-        <input id="m-filter" type="text" dir="ltr" placeholder="חיפוש ברשימה">
+        <input id="m-filter" aria-label="חיפוש ברשימה" type="text" dir="ltr" placeholder="חיפוש ברשימה">
         <div id="members" class="members"></div>
       </section>
     </div>

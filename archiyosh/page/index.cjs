@@ -5,8 +5,8 @@ const path = require("path");
 
 const SUPABASE = process.env.SUPABASE_URL || "https://wzfputbppvmymtsaufkk.supabase.co";
 const KEY = "sb_publishable_Paj1aphSeRXl9szKDjROaw_npY1yHth"; // מפתח ציבורי, גלוי באתר ממילא
-const PATHNAME = /^\/([a-z][a-z0-9-]{1,30})\/(|archive\/|admin|privacy|privacy\.html|config\.js|hero\.jpg)$/;
-const PAGES = { "": "index.html", "archive/": "archive/index.html", admin: "admin.html", privacy: "privacy.html", "privacy.html": "privacy.html" };
+const PATHNAME = /^\/([a-z][a-z0-9-]{1,30})\/(|archive\/|admin|privacy|privacy\.html|accessibility|accessibility\.html|config\.js|hero\.jpg)$/;
+const PAGES = { "": "index.html", "archive/": "archive/index.html", admin: "admin.html", privacy: "privacy.html", "privacy.html": "privacy.html", accessibility: "accessibility.html", "accessibility.html": "accessibility.html" };
 const html = {};
 for (const f of new Set(Object.values(PAGES))) html[f] = fs.readFileSync(path.join(__dirname, "html", f), "utf8");
 

@@ -11,7 +11,7 @@ sed -i \
   -e 's#לחצו כדי להוסיף תמונות לארכיון#תמונות וסיפורים, לפי תאריכים#g' \
   -e 's#התמונות והסיפורים של הגבעה, לפי תאריכים#תמונות וסיפורים, לפי תאריכים#g' \
   -e 's#ורק אנשי היישוב שברשימה רואים אותו#וכל מי שנכנס לאתר רואה אותו#g' \
-  dist/index.html dist/admin.html dist/archive/index.html
+  dist/index.html dist/admin.html dist/archive/index.html dist/accessibility.html
 # תמונת התצוגה המקדימה (וואטסאפ): מידות, כדי שתופיע גדולה
 sed -i 's#^\(<meta property="og:image" .*\)$#\1\n<meta property="og:image:type" content="image/jpeg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:type" content="website">\n<meta name="twitter:card" content="summary_large_image">#' dist/index.html dist/archive/index.html
 cp config.js share.jpg gazelle.jpg privacy.html dist/

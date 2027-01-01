@@ -41,16 +41,18 @@
   </div>
   <div id="timeline" class="timeline"></div>
   <a class="add" href="../">+ להוסיף תמונות לארכיון</a>
+  <p class="a11y"><a href="../accessibility.html">הצהרת נגישות</a></p>
+  <div id="say" class="sr" role="status"></div>
 </main>
 
-<div id="viewer" class="viewer" hidden>
+<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="v-date" aria-describedby="v-note" hidden>
   <button type="button" id="close" class="close" aria-label="סגירה">✕</button>
   <div id="media" class="media"></div>
   <div class="info">
-    <div id="v-date" class="v-date"></div>
-    <div id="v-note" class="v-note"></div>
+    <div id="v-date" class="v-date" aria-live="polite"></div>
+    <div id="v-note" class="v-note" aria-live="polite"></div>
     <div id="v-name" class="v-name"></div>
-    <audio id="v-voice" controls hidden></audio>
+    <audio id="v-voice" aria-label="הקלטה שמספרת על הפריט" controls hidden></audio>
     <button type="button" id="rm-open" class="rm-link" hidden>בקשה להסרה מהארכיון</button>
     <form id="rm-form" class="rm-form" hidden>
       <div class="rm-title">בקשה להסרה</div>
@@ -63,9 +65,9 @@
         <button type="submit" id="rm-send" class="rm-send">שליחת הבקשה</button>
         <button type="button" id="rm-cancel" class="rm-cancel">ביטול</button>
       </div>
-      <div id="rm-err" class="rm-err" hidden>לא הצלחנו לשלוח. נסו שוב עוד מעט.</div>
+      <div id="rm-err" class="rm-err" role="alert" hidden>לא הצלחנו לשלוח. נסו שוב עוד מעט.</div>
     </form>
-    <div id="rm-done" class="rm-done" hidden>הבקשה נשלחה לאיתן. תודה.</div>
+    <div id="rm-done" class="rm-done" tabindex="-1" hidden>הבקשה נשלחה לאיתן. תודה.</div>
     <button type="button" id="bg-open" class="rm-link" hidden>לשים כתמונת הרקע</button>
     <div id="bg-form" class="rm-form" hidden>
       <div class="rm-title">לשים את התמונה הזו בראש האתר?</div>

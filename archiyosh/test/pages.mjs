@@ -96,10 +96,14 @@ await p.click('text=לצפייה בארכיון'); await p.waitForURL('**/givat-
 // מי שקיבל קישור: רואה רק את היישוב שלו
 let a = await as('ana@x.co'); await a.goto(B + '/givat-harel'); await a.waitForSelector('.userbar'); assert.equal(a.url(), B + '/givat-harel/');
 const source = await (await fetch(B + '/givat-harel/')).text(); assert.match(source, /og:title" content="ארכיון גבעת הראל"/); assert.match(source, /og:image" content="[^"]+site-heroes\/givat-harel/); assert.doesNotMatch(source + await (await fetch(B + '/givat-harel/archive/')).text() + await (await fetch(B + '/givat-harel/privacy.html')).text() + await (await fetch(B + '/givat-harel/config.js')).text(), /מצפה שי/);
-await shot(a, 'site'); await a.setInputFiles('#file-input', img); await a.waitForSelector('#consent-btn'); await a.selectOption('#dates select[aria-label="שנה"]', '2024'); await a.fill('#note', 'חריש ראשון'); await a.click('#consent-btn'); await a.click('#send'); await a.waitForSelector('#screen-done:not([hidden])');
+await shot(a, 'site'); await a.setInputFiles('#file-input', img); await a.waitForSelector('#consent-btn'); await a.selectOption('#dates select[aria-label="שנה"]', '2024'); await a.fill('#note', 'חריש ראשון'); await a.click('#consent-btn'); await a.click('#send'); await a.waitForSelector('#screen-done:not([hidden])'); assert.equal(await a.evaluate(() => document.activeElement.id), 'done-title');
 assert.match(S.items[0].path, /^inbox\/givat-harel__[\w-]+\/001\.jpg$/); assert.match(S.items[0].folder, /^inbox\/givat-harel__/);
 await a.click('#screen-done a[href="archive/"]'); await a.waitForSelector('.cell'); assert.equal(a.url(), B + '/givat-harel/archive/'); assert.ok(await a.locator('.cell img').evaluate((i) => i.decode().then(() => i.naturalWidth > 0)));
-await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); await a.click('.cell'); assert.equal(await a.locator('#bg-open').isVisible(), false); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
+await a.fill('#q', 'חריש'); await a.waitForSelector('#q-info:not([hidden])'); assert.match(await a.textContent('#say'), /נמצאו 1/); assert.match(await a.getAttribute('.cell', 'aria-label'), /^תמונה, .*2024, חריש ראשון$/); assert.equal(await a.locator('h2.year').count(), 1);
+// מקלדת: הפתיחה עוברת לתמונה, הדף שמאחור נעול, והסגירה חוזרת לאותה תמונה
+await a.focus('.cell'); await a.keyboard.press('Enter'); const at = () => a.evaluate(() => document.activeElement.id || document.activeElement.className); assert.equal(await at(), 'close');
+for (let i = 0; i < 6; i++) { await a.keyboard.press('Tab'); assert.ok(await a.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('#viewer'))); } await shot(a, 'viewer'); await a.keyboard.press('Escape'); assert.equal(await at(), 'cell');
+await a.click('.cell'); assert.equal(await a.locator('#bg-open').isVisible(), false); await a.click('#rm-open'); await a.click('#rm-send'); await a.waitForSelector('#rm-done:not([hidden])'); assert.equal(S.removals.length, 1);
 for (const u of ['/other/', '/other/archive/', '/']) { await a.goto(B + u); await a.waitForSelector('#gate'); assert.match(await a.textContent('#gate'), /לא ברשימה/); }
 await a.goto(B + '/givat-harel/admin'); await a.waitForSelector('#not-admin:not([hidden])'); assert.equal(await a.getByText('לניהול הכללי').count(), 0);
 
@@ -147,7 +151,7 @@ await p.click('#bg-undo'); await p.waitForSelector('#bg-open:not([hidden])'); as
 // בלי כניסה, קישור שגוי, ואתר שיושב בכתובת אחרת
 let n = await as(null); await n.goto(B + '/givat-harel/'); await n.waitForSelector('#g-google:not([hidden])'); await shot(n, 'gate');
 const [pv] = await Promise.all([n.waitForEvent('popup'), n.click('.gate-privacy a')]); await pv.waitForLoadState(); assert.equal(new URL(pv.url()).pathname, '/givat-harel/privacy');
-const pt = await pv.textContent('main'); assert.match(pt, /ארכיון גבעת הראל/); assert.match(pt, /archiyosh@gmail\.com/); assert.match(pt, /מחוץ לישראל/); await shot(pv, 'privacy'); await pv.close();
+const pt = await pv.textContent('main'); assert.match(pt, /ארכיון גבעת הראל/); assert.match(pt, /archiyosh@gmail\.com/); assert.match(pt, /מחוץ לישראל/); await shot(pv, 'privacy'); await pv.click('text=הצהרת נגישות'); assert.match(await pv.textContent('main'), /ארכיון גבעת הראל[^]*archiyosh@gmail\.com/); await shot(pv, 'accessibility'); await pv.close();
 assert.equal((await fetch(B + '/nothing/')).status, 404); assert.equal((await fetch(B + '/mitzpe-shai/archive/', { redirect: 'manual' })).headers.get('location'), 'https://mitzpe.example/archive/');
 S.sites[0].hero = 'mitzpe-shai-1.jpg'; assert.match((await fetch(B + '/mitzpe-shai/hero.jpg', { redirect: 'manual' })).headers.get('location'), /site-heroes\/mitzpe-shai-1\.jpg$/);
 

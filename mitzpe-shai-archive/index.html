@@ -39,10 +39,10 @@
 
       <div id="intro">
         <div class="kicker" data-site-name></div>
-        <h1 class="title">גם היום הוא היסטוריה</h1>
+        <h1 class="title" tabindex="-1">גם היום הוא היסטוריה</h1>
         <p class="sub">תמונות מפעם וגם מהיום. בעוד 20 שנה יחפשו אותן.</p>
       </div>
-      <h1 id="small-title" class="small-title" data-site-name hidden></h1>
+      <h1 id="small-title" class="small-title" tabindex="-1" data-site-name hidden></h1>
 
       <input type="file" id="file-input" accept="image/*,video/*,.pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx" multiple hidden>
       <button type="button" id="pick" class="pick">
@@ -58,12 +58,12 @@
       <div id="chosen" hidden>
         <div id="thumbs" class="thumbs"></div>
         <div class="row-between">
-          <span id="count" class="count"></span>
+          <span id="count" class="count" tabindex="-1"></span>
           <button type="button" id="clear" class="link">בחירה מחדש</button>
         </div>
-        <div id="too-big" class="warn" hidden></div>
-        <div id="unreadable" class="warn" hidden></div>
-        <div id="will-shrink" class="warn" hidden></div>
+        <div id="too-big" class="warn" role="alert" hidden></div>
+        <div id="unreadable" class="warn" role="alert" hidden></div>
+        <div id="will-shrink" class="warn" role="status" hidden></div>
       </div>
 
       <div id="dates" class="field" hidden>
@@ -76,7 +76,7 @@
       <div class="field">
         <label for="who" class="label">איך קוראים לך?</label>
         <input id="who" type="text" autocomplete="name" placeholder="שם פרטי ומשפחה">
-        <div id="who-err" class="err" hidden>רק השם, כדי שנדע ממי זה הגיע</div>
+        <div id="who-err" class="err" role="alert" hidden>רק השם, כדי שנדע ממי זה הגיע</div>
       </div>
 
       <div class="field">
@@ -96,7 +96,7 @@
           <span>ההקלטה נשמרה</span>
           <button type="button" id="again" class="link">להקליט שוב</button>
         </div>
-        <div id="voice-err" class="err" hidden>לא הצלחנו להפעיל את המיקרופון. אפשר לכתוב במקום.</div>
+        <div id="voice-err" class="err" role="alert" hidden>לא הצלחנו להפעיל את המיקרופון. אפשר לכתוב במקום.</div>
       </div>
 
       <div class="bottom">
@@ -109,11 +109,12 @@
           <div id="consent-text" class="consent-text">אני מצהיר/ה שהקבצים שבחרתי הם שלי או שיש לי רשות מבעל הזכויות לשתף אותם, ושהמצולמים בהם הסכימו להצגתם בארכיון, ובקטינים הוריהם הסכימו. אני נותן/ת למנהל ארכיון מצפה שי רישיון לא ייחודי, ללא תמורה וללא הגבלת זמן, לשמור את הקבצים, להקטין אותם ולהציג אותם למי שמורשה להיכנס לארכיון. זכויות היוצרים נשארות אצל בעליהן, ואפשר לבקש הסרה בכל עת.</div>
           <a class="consent-more" href="privacy.html" target="_blank" rel="noopener">עוד על פרטיות בארכיון</a>
           </div>
-          <div id="consent-err" class="err center" hidden>לפני השליחה צריך ללחוץ על "אני מאשר/ת שימוש"</div>
+          <div id="consent-err" class="err center" role="alert" hidden>לפני השליחה צריך ללחוץ על "אני מאשר/ת שימוש"</div>
         </div>
         <button type="button" id="send" class="btn-main">שליחה לארכיון</button>
-        <div id="pick-err" class="err center" hidden>קודם בוחרים תמונות או סרטונים</div>
+        <div id="pick-err" class="err center" role="alert" hidden>קודם בוחרים תמונות או סרטונים</div>
         <div class="fine">מה שנשלח מופיע מיד בארכיון, ורק אנשי היישוב שברשימה רואים אותו.</div>
+        <p class="a11y"><a href="accessibility.html">הצהרת נגישות</a></p>
       </div>
     </div>
   </section>
@@ -125,7 +126,7 @@
       <a class="tab" href="archive/">לצפייה בארכיון</a>
     </nav>
     <div class="body">
-      <h1 class="title">ייבוא צ'אט מוואטסאפ</h1>
+      <h1 class="title" tabindex="-1">ייבוא צ'אט מוואטסאפ</h1>
       <ol class="how">
         <li>בוואטסאפ פותחים את הקבוצה או השיחה.</li>
         <li>לוחצים על השם שלה למעלה (באייפון) או על ⋮ ואז "עוד" (באנדרואיד).</li>
@@ -134,11 +135,11 @@
       </ol>
       <input type="file" id="chat-input" accept=".txt,.zip,text/plain,application/zip" hidden>
       <button type="button" id="chat-pick" class="btn-main">בחירת הקובץ ששמרתי</button>
-      <div id="chat-err" class="err" hidden></div>
+      <div id="chat-err" class="err" role="alert" hidden></div>
 
       <div id="chat-preview" hidden>
-        <div id="chat-summary" class="chat-summary"></div>
-        <div id="chat-box"></div>
+        <div id="chat-summary" class="chat-summary" tabindex="-1"></div>
+        <div id="chat-box" tabindex="0" role="region" aria-label="תצוגה מקדימה של השיחה"></div>
         <div class="field">
           <label for="chat-title" class="label">איך לקרוא לצ'אט הזה?</label>
           <input id="chat-title" type="text" maxlength="200">
@@ -157,18 +158,18 @@
   <!-- מסך 2: שולח -->
   <section id="screen-sending" class="screen dark" hidden>
     <div class="center-block">
-      <h1 class="title light">שולח…</h1>
-      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+      <h1 class="title light" tabindex="-1">שולח…</h1>
+      <div id="bar" class="bar" role="progressbar" aria-label="התקדמות השליחה" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar-fill" class="bar-fill"></div></div>
       <div id="sending-text" class="sending-text"></div>
       <div class="sending-note">לא לסגור את הדף עד שזה נגמר</div>
       <div id="send-fail" hidden>
-        <div class="sending-text">משהו נתקע. מה שכבר נשלח נשמר.</div>
+        <div class="sending-text" role="alert">משהו נתקע. מה שכבר נשלח נשמר.</div>
         <button type="button" id="retry" class="btn-white">להמשיך מאיפה שעצרנו</button>
         <div id="report" hidden>
           <div class="sending-text">שוב נתקע? שלחו לאיתן את פרטי התקלה.</div>
           <a id="report-wa" class="btn-outline-light" target="_blank" rel="noopener">לשלוח לאיתן בוואטסאפ</a>
           <button type="button" id="report-copy" class="btn-outline-light">להעתיק את פרטי התקלה</button>
-          <div id="report-saved" class="sending-note" hidden>הפרטים כבר נשמרו לבדיקה.</div>
+          <div id="report-saved" class="sending-note" role="status" hidden>הפרטים כבר נשמרו לבדיקה.</div>
           <details id="report-more"><summary>מה כתוב שם?</summary><pre id="report-text"></pre></details>
         </div>
       </div>
@@ -179,7 +180,7 @@
   <section id="screen-done" class="screen dark" hidden>
     <div class="center-block">
       <svg aria-hidden="true" width="92" height="92" viewBox="0 0 92 92" fill="none"><circle cx="46" cy="46" r="46" fill="#F3C877"/><path d="M27 47l13 13 26-27" stroke="#1F4D45" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <h1 id="done-title" class="title light big">הגיע, תודה!</h1>
+      <h1 id="done-title" class="title light big" tabindex="-1" aria-describedby="done-text">הגיע, תודה!</h1>
       <p id="done-text" class="done-text"></p>
       <button type="button" id="more" class="btn-white">יש לי עוד תמונות</button>
       <a href="archive/" class="btn-outline-light">לצפייה בארכיון</a>
@@ -191,6 +192,7 @@
     </div>
   </section>
 
+<div id="say" class="sr" role="status"></div>
 </main>
 </body>
 </html>

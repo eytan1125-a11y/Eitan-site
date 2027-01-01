@@ -31,3 +31,10 @@
 .chat-time{font-size:12px;color:#7C918A;text-align:left}
 .gate-privacy{margin:0;font-size:16px;line-height:1.45;color:#40544E}
 .gate-privacy a{color:#1F4D45}
+/* נגישות: טקסט לקורא מסך בלבד, וסימון ברור למי שגולש עם מקלדת */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.a11y{margin:0;text-align:center;font-family:Assistant,sans-serif;font-size:15px}
+.a11y a{display:inline-block;padding:10px;color:#1F4D45}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #0B57D0;outline-offset:2px}
+.tabs :focus-visible,.userbar :focus-visible,.dark :focus-visible,.viewer :focus-visible{outline-color:#F3C877}
+[tabindex="-1"]:focus{outline:none}

@@ -31,7 +31,7 @@
 
   $("pick").onclick = function () { $("file-input").click(); };
   $("file-input").onchange = function (e) { addFiles(e.target.files); e.target.value = ""; };
-  $("clear").onclick = function () { reset(false); };
+  $("clear").onclick = function () { reset(false); $("pick").focus(); };
   $("dates-split").onclick = function () { split = true; renderDates(); };
   $("send").onclick = send;
   $("terms-btn").onclick = function () {
@@ -41,7 +41,7 @@
   $("consent-btn").onclick = function () { setConsent(!consentAt); };
   $("retry").onclick = function () { $("send-fail").hidden = true; upload(); };
   $("more").onclick = function () { reset(true); show("screen-upload"); };
-  $("who").oninput = function () { $("who-err").hidden = true; };
+  $("who").oninput = function () { $("who-err").hidden = true; $("who").removeAttribute("aria-invalid"); };
 
   // ---------- בחירת קבצים וקריאת תאריך ----------
   function addFiles(list) {
@@ -261,10 +261,10 @@
         .forEach(function (s) { sh.appendChild(s); });
       return;
     }
-    nodate.forEach(function (it) {
+    nodate.forEach(function (it, i) {
       var row = document.createElement("div"); row.className = "date-item";
       row.appendChild(thumbEl(it, true));
-      selects(it, function (k, v) { it[k] = v; }).forEach(function (s) { row.appendChild(s); });
+      selects(it, function (k, v) { it[k] = v; }).forEach(function (s) { if (n > 1) s.setAttribute("aria-label", s.getAttribute("aria-label") + ", קובץ " + (i + 1)); row.appendChild(s); });
       if (it.hint) row.appendChild(Object.assign(document.createElement("div"), { className: "date-hint", textContent: "הגיעה בוואטסאפ, אז אולי קצת לפני" }));
       each.appendChild(row);
     });
@@ -281,6 +281,22 @@
   function show(id) {
     ["screen-upload", "screen-sending", "screen-done"].forEach(function (s) { $(s).hidden = s !== id; });
     window.scrollTo(0, 0);
+    focusTitle($(id));
+  }
+  // נגישות: כשהמסך מתחלף עוברים לכותרת שלו, כדי שקורא מסך יקריא אותה
+  function focusTitle(el) {
+    var h = Array.prototype.filter.call(el.querySelectorAll("h1"), function (x) { return x.offsetParent; })[0];
+    if (h) h.focus({ preventScroll: true });
+  }
+  function bar(pct) {
+    pct = Math.max(0, Math.min(100, Math.round(pct)));
+    $("bar-fill").style.width = pct + "%"; $("bar").setAttribute("aria-valuenow", pct);
+  }
+  // הקראה של ההתקדמות, לכל היותר פעם בעשר שניות
+  var saidAt = 0;
+  function say(t) {
+    if (Date.now() - saidAt < 10000 || $("say").textContent === t) return;
+    saidAt = Date.now(); $("say").textContent = t;
   }
 
   // ---------- הקלטה ----------
@@ -288,6 +304,7 @@
   if (!(navigator.mediaDevices && window.MediaRecorder)) $("rec").hidden = true;
   function setVoice(s) {
     $("voice-idle").hidden = s !== "idle"; $("voice-rec").hidden = s !== "rec"; $("voice-done").hidden = s !== "done";
+    if (s === "rec") $("voice-rec").focus(); else if (s === "done") $("again").focus();
   }
   function startRec() {
     $("voice-err").hidden = true;
@@ -317,7 +334,7 @@
   function send() {
     if (!items.length) { $("pick-err").hidden = false; return; }
     var name = $("who").value.trim();
-    if (!name) { $("who-err").hidden = false; $("who").focus(); return; }
+    if (!name) { $("who-err").hidden = false; $("who").setAttribute("aria-invalid", "true"); $("who").focus(); return; }
     if (!consentAt) { $("consent-err").hidden = false; $("consent-btn").focus(); return; }
     try { localStorage.setItem("archive-name", name); } catch (e) {}
     if (rec && rec.state === "recording") { $("voice-rec").click(); setTimeout(send, 300); return; }
@@ -417,13 +434,13 @@
   }
 
   function shrinkBig(it) {
-    var lock = null, say = function (p) { $("sending-text").textContent = "מקטינים את הסרטון… " + Math.round(p * 100) + "%"; $("bar-fill").style.width = Math.round(p * 100) + "%"; };
+    var lock = null, say = function (p) { $("sending-text").textContent = "מקטינים את הסרטון… " + Math.round(p * 100) + "%"; say($("sending-text").textContent); bar(p * 100); };
     say(0);
     // שהמסך לא ייכבה באמצע, כי אז הטלפון עוצר את ההקטנה
     var awake = navigator.wakeLock ? navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () {}) : Promise.resolve();
     return awake.then(function () { return window.shrinkVideo(it.file, MAX_MB * 1024 * 1024, say); })
       .then(function (blob) { it.upload = blob; }, function (e) { console.warn("shrink", e); it.tooBig = true; })
-      .then(function () { if (lock) lock.release(); $("bar-fill").style.width = "0"; });
+      .then(function () { if (lock) lock.release(); bar(0); });
   }
 
   function uploadPrepared(list) {
@@ -440,9 +457,10 @@
     var doneBytes = jobs.reduce(function (s, j) { return s + (sendState.uploaded[j.key] ? j.body.size : 0); }, 0);
     var idx = 0;
     function progress(extra) {
-      $("bar-fill").style.width = Math.min(100, Math.round((doneBytes + extra) / total * 100)) + "%";
+      bar((doneBytes + extra) / total * 100);
       var left = jobs.filter(function (j) { return !sendState.uploaded[j.key]; }).length;
       $("sending-text").textContent = left ? "נשארו עוד " + left + " קבצים" : "כמעט סיימנו";
+      say($("sending-text").textContent);
     }
     function next() {
       while (idx < jobs.length && sendState.uploaded[jobs[idx].key]) idx++;
@@ -469,7 +487,7 @@
     window.onbeforeunload = null;
     var code = Math.random().toString(36).slice(2, 7).toUpperCase(), net = navigator.connection || {}, ask = navigator.storage && navigator.storage.estimate;
     $("report").hidden = true; $("report-saved").hidden = true; $("report-copy").textContent = "להעתיק את פרטי התקלה";
-    $("send-fail").hidden = false;
+    $("send-fail").hidden = false; $("retry").focus();
     var room = ask ? Promise.race([navigator.storage.estimate(), new Promise(function (r) { setTimeout(r, 1500); })]).catch(function () {}) : Promise.resolve();
     return room.then(function (s) {
       var text = [

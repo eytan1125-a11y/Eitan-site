@@ -9,6 +9,7 @@
   function screen(id) {
     ["screen-upload", "screen-chat", "screen-sending", "screen-done"].forEach(function (s) { $(s).hidden = s !== id; });
     window.scrollTo(0, 0);
+    var h = $(id).querySelector("h1"); if (h) h.focus({ preventScroll: true });
   }
   function err(t) { $("chat-err").textContent = t; $("chat-err").hidden = !t; }
 
@@ -29,7 +30,7 @@
         $("chat-summary").textContent = c.messages.length + " הודעות, מ-" + W.dayText(first) + " עד " + W.dayText(last);
         $("chat-title").value = c.title;
         W.render($("chat-box"), c, 40);
-        $("chat-preview").hidden = false;
+        $("chat-preview").hidden = false; $("chat-summary").focus({ preventScroll: true });
       })
       .catch(function () { err("לא הצלחנו לקרוא את הקובץ. נסו לייצא שוב, \"בלי מדיה\"."); });
   }

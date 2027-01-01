@@ -4,7 +4,7 @@
     { "src": "^/(.*)$", "headers": { "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" }, "continue": true },
     { "handle": "filesystem" },
     { "src": "^/([a-z][a-z0-9-]{1,30})(/archive)?$", "status": 308, "headers": { "Location": "/$1$2/" } },
-    { "src": "^/([a-z][a-z0-9-]{1,30})/(|archive/|admin|privacy|privacy\\.html|config\\.js|hero\\.jpg)$", "dest": "/page?site=$1&p=$2" },
+    { "src": "^/([a-z][a-z0-9-]{1,30})/(|archive/|admin|privacy|privacy\\.html|accessibility|accessibility\\.html|config\\.js|hero\\.jpg)$", "dest": "/page?site=$1&p=$2" },
     { "src": "^/[a-z][a-z0-9-]{1,30}/(.+\\.(?:js|css))$", "dest": "/site/$1", "check": true },
     { "src": "^/.*$", "status": 404, "dest": "/404.html" }
   ]
