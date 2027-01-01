@@ -17,7 +17,7 @@
 
   (LIVE ? AUTH.ready.then(loadLive) : fetch("demo.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) { return d.items || []; }))
     .then(function (items) {
-      all = items.slice().sort(function (a, b) { return key(a) < key(b) ? -1 : 1; });
+      all = items.slice().sort(function (a, b) { var x = key(a), y = key(b); return x === y ? 0 : x > y ? -1 : 1; });
       list = all;
       render();
     }).catch(function () {
@@ -26,7 +26,7 @@
 
   function loadLive() {
     return AUTH.headers().then(function (headers) {
-      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved&order=date.asc.nullslast", { headers: headers, cache: "no-store" })
+      return fetch(base + "/rest/v1/" + (CFG.itemsTable || "archive_items") + "?select=path,type,date,date_exact,year,month,name,note,voice,title&status=eq.approved&order=date.desc.nullslast,created_at.desc,path.asc", { headers: headers, cache: "no-store" })
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (rows) {
           var paths = [];
@@ -48,9 +48,10 @@
     });
   }
 
-  // ממיינים מהישן לחדש. תאריך משוער בלי חודש נכנס בתחילת השנה.
-  function key(it) { return (it.date || (it.year ? it.year + "-" + String(it.month || 0).padStart(2, "0") : "9999")); }
-  function year(it) { return it.date ? it.date.slice(0, 4) : (it.year || "בלי תאריך"); }
+  // ממיינים מהחדש לישן, לפי תאריך הצילום. תאריך משוער בלי חודש נכנס בסוף השנה שלו, ובלי תאריך בסוף הכול.
+  // באותו יום: ההעלאה האחרונה קודם (הסדר מהשרת נשמר).
+  function key(it) { return (it.date || (it.year ? it.year + "-" + String(it.month || 0).padStart(2, "0") : "")); }
+  function year(it) { return it.date ? it.date.slice(0, 4) : String(it.year || "בלי תאריך"); }
   function month(it) { var m = it.date ? +it.date.slice(5, 7) : it.month; return m ? MONTHS[m - 1] : "חודש לא ידוע"; }
   function dateText(it) {
     if (it.date && it.date_exact !== false) { var d = it.date.split("-"); return +d[2] + " ב" + MONTHS[+d[1] - 1] + " " + d[0]; }
